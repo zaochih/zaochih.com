@@ -13,6 +13,10 @@
      (~3.5:1), so use the white variant LinkedIn's own brand guidelines
      provide for dark backgrounds instead. */
   --linkedin-color: #ffffff;
+  /* Brand colour, same in both themes: it only fills blocks with white text on top
+     (6.9:1). Also hard-coded in public/favicon.svg and ConsoleEasterEgg.astro,
+     which cannot read CSS variables. */
+  --brand: #3a5e78;
 }
 
 :root[data-theme='light'] {
@@ -42,6 +46,7 @@
 }
 
 @theme {
+  --color-brand: var(--brand);
   --color-bg: var(--bg);
   --color-bg-muted: var(--bg-muted);
   --color-border: var(--border);
