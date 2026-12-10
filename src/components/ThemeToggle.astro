@@ -11,11 +11,11 @@ const { label } = Astro.props;
   id="theme-toggle"
   type="button"
   aria-label={label}
-  class="group inline-flex h-7 w-7 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-bg-muted hover:text-fg"
+  class="state-layer group inline-flex h-10 w-10 items-center justify-center rounded-full text-fg-muted"
 >
-  <Icon name="sun-moon" data-icon="auto" class="h-3.75 w-3.75" />
-  <Icon name="sun" data-icon="light" class="hidden h-3.75 w-3.75" />
-  <Icon name="moon" data-icon="dark" class="hidden h-3.75 w-3.75" />
+  <Icon name="sun-moon" data-icon="auto" class="h-4.5 w-4.5" />
+  <Icon name="sun" data-icon="light" class="hidden h-4.5 w-4.5" />
+  <Icon name="moon" data-icon="dark" class="hidden h-4.5 w-4.5" />
 </button>
 
 <script>

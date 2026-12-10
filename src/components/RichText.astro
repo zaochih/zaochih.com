@@ -21,16 +21,21 @@ const RAINBOW_COLORS = [
 {tokens.map((token) => {
   if (token.kind === 'bold') {
     return (
-      <strong class="border-b border-border-strong font-medium text-fg">
+      <strong class="relative font-medium whitespace-nowrap text-fg after:absolute after:inset-x-0 after:-bottom-[0.3em] after:h-0.5 after:rounded-full after:bg-primary/60 after:content-['']">
         {token.text}
       </strong>
     );
   }
   if (token.kind === 'code') {
+    // A real space before it (plus a little margin to make up the old 6px),
+    // so extracted text reads "… A 证 BG8LYE", not "证BG8LYE".
     return (
-      <span class="ml-1.5 inline-block align-middle rounded border border-border-strong px-1 py-px font-mono text-[10px] leading-none text-fg-subtle">
-        {token.text}
-      </span>
+      <>
+        {' '}
+        <span class="ml-0.5 font-mono text-[0.85em] tracking-wide text-fg-subtle">
+          {token.text}
+        </span>
+      </>
     );
   }
   if (token.kind === 'rainbow') {

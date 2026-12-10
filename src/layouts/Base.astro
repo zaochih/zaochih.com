@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import ClientRouter from 'astro/components/ClientRouter.astro';
 import ConsoleEasterEgg from '../components/ConsoleEasterEgg.astro';
+import Ripple from '../components/Ripple.astro';
 import { HTML_LANG, LOCALES, SITE_URL, profile, type Locale } from '../data';
 
 interface Props {
@@ -54,6 +55,7 @@ const { easterEgg } = profile[locale];
       })();
     </script>
     <ConsoleEasterEgg message={easterEgg.message} />
+    <Ripple />
   </head>
   <body class="font-sans">
     <main class="mx-auto max-w-180">

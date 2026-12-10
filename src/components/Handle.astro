@@ -1,0 +1,628 @@
+---
+interface Props {
+  handle: string;
+}
+
+const { handle } = Astro.props;
+---
+
+<h1>
+  <button
+    type="button"
+    class="handle-pill state-layer flex h-8 cursor-pointer items-center rounded-full bg-brand px-3.5 font-sans text-sm font-medium text-white"
+  >
+    {handle}
+  </button>
+</h1>
+
+<script>
+  // Click the @handle pill: copies of it burst out in the pride-flag colors
+  // (same palette as the <rainbow> tag), then fall and pile up inside the
+  // hero card's `.handle-pit` layer, which sits behind the card's content.
+  //
+  // Lightweight 2D rigid bodies: every pill is a capsule (a segment plus a
+  // radius equal to half its height), so pill-pill and pill-wall contacts are
+  // segment distance tests. Sequential impulses with friction resolve them;
+  // bodies that settle go to sleep and the loop stops once all are asleep.
+  //
+  // Delegated on `document` and re-queried per click (view transitions run
+  // this script only once, see AGENTS.md); a swapped-in page gets a new pit
+  // element, which resets the simulation.
+
+  const COLORS: [string, string][] = [
+    ['#e53935', '#fff'],
+    ['#f57c00', '#fff'],
+    ['#fbc02d', '#1b1b1b'],
+    ['#388e3c', '#fff'],
+    ['#1976d2', '#fff'],
+    ['#7b1fa2', '#fff'],
+  ];
+  const GRAVITY = 2200; // px/s²
+  const SUBSTEPS = 4;
+  const ITERATIONS = 8;
+  const FRICTION = 0.5;
+  const MAX_BODIES = 240; // past this the oldest (bottom of the pile) go
+  const COLUMNS = 8; // landing columns a burst picks its spots from
+  const BURST_GRACE = 0.12; // s: pills of one burst ignore each other at first
+
+  interface Body {
+    id: number;
+    el: HTMLElement;
+    x: number;
+    y: number;
+    a: number;
+    vx: number;
+    vy: number;
+    w: number;
+    half: number; // half the segment length
+    r: number;
+    invI: number;
+    burst: number;
+    born: number;
+    asleep: boolean;
+    still: number; // seconds spent nearly motionless
+    color: number; // index into COLORS
+    above: number; // seconds spent at rest fully above the card
+  }
+  interface Contact {
+    key: string; // pair + feature, to warm-start from the last substep
+    a: Body;
+    b: Body | null;
+    px: number;
+    py: number;
+    nx: number; // normal, pushes `a` away from `b`
+    ny: number;
+    depth: number;
+    // Filled in by prepare(): offsets, effective masses, restitution target
+    // and the accumulated normal/tangent impulses.
+    rax: number;
+    ray: number;
+    rbx: number;
+    rby: number;
+    ma: number;
+    mb: number;
+    ia: number;
+    ib: number;
+    kn: number;
+    kt: number;
+    bias: number;
+    jn: number;
+    jt: number;
+  }
+
+  const contact = (
+    key: string,
+    a: Body,
+    b: Body | null,
+    px: number,
+    py: number,
+    nx: number,
+    ny: number,
+    depth: number,
+  ): Contact => ({
+    key,
+    a,
+    b,
+    px,
+    py,
+    nx,
+    ny,
+    depth,
+    rax: 0,
+    ray: 0,
+    rbx: 0,
+    rby: 0,
+    ma: 0,
+    mb: 0,
+    ia: 0,
+    ib: 0,
+    kn: 0,
+    kt: 0,
+    bias: 0,
+    jn: 0,
+    jt: 0,
+  });
+
+  let pit: HTMLElement | null = null;
+  let bodies: Body[] = [];
+  let running = false;
+  let last = 0;
+  let clock = 0;
+  let burstId = 0;
+  let nextId = 0;
+  // Accumulated impulses from the previous substep, keyed by Contact.key.
+  let warm = new Map<string, [number, number]>();
+
+  // Fisher–Yates; `sort(() => Math.random() - 0.5)` is noticeably biased.
+  const shuffle = <T,>(list: T[]) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+
+  const ends = (b: Body) => {
+    const cx = Math.cos(b.a) * b.half;
+    const cy = Math.sin(b.a) * b.half;
+    return [b.x - cx, b.y - cy, b.x + cx, b.y + cy] as const;
+  };
+
+  // Closest point on segment (ax,ay)-(bx,by) to (px,py).
+  const closest = (
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t =
+      len > 1e-9
+        ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len))
+        : 0;
+    return [ax + dx * t, ay + dy * t] as const;
+  };
+
+  const pushContact = (
+    out: Contact[],
+    feature: number,
+    a: Body,
+    b: Body,
+    // point on a's segment, point on b's segment
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ) => {
+    const dx = ax - bx;
+    const dy = ay - by;
+    const dist = Math.hypot(dx, dy);
+    const reach = a.r + b.r;
+    if (dist >= reach) return false;
+    const nx = dist > 1e-6 ? dx / dist : 0;
+    const ny = dist > 1e-6 ? dy / dist : -1;
+    out.push(
+      contact(
+        `${a.id}:${b.id}:${feature}`,
+        a,
+        b,
+        bx + nx * b.r,
+        by + ny * b.r,
+        nx,
+        ny,
+        reach - dist,
+      ),
+    );
+    return true;
+  };
+
+  // Which side of line (ax,ay)->(bx,by) the point is on (signed area).
+  const side = (
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ) => (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+
+  // Pills whose center lines cross (an X): closest points are both the
+  // crossing point, which gives no usable normal. Separate along whichever
+  // pill's perpendicular needs the shortest move to clear the other
+  // completely.
+  const collideCrossed = (
+    a: Body,
+    b: Body,
+    out: Contact[],
+    seg: readonly number[],
+  ) => {
+    const [a1x, a1y, a2x, a2y, b1x, b1y, b2x, b2y] = seg;
+    const reach = a.r + b.r;
+    let best = { depth: Infinity, nx: 0, ny: 0 };
+    const tryAxis = (
+      // line the perpendicular comes from, and the other pill's endpoints
+      ox: number,
+      oy: number,
+      dx: number,
+      dy: number,
+      e1x: number,
+      e1y: number,
+      e2x: number,
+      e2y: number,
+      sign: number, // +1: moving the endpoints' pill is moving `a`
+    ) => {
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-6) return;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const d1 = (e1x - ox) * nx + (e1y - oy) * ny;
+      const d2 = (e2x - ox) * nx + (e2y - oy) * ny;
+      const up = reach - Math.min(d1, d2); // push endpoints' pill along +n
+      const down = reach + Math.max(d1, d2); // ...or along -n
+      if (up < best.depth) best = { depth: up, nx: nx * sign, ny: ny * sign };
+      if (down < best.depth)
+        best = { depth: down, nx: -nx * sign, ny: -ny * sign };
+    };
+    tryAxis(b1x, b1y, b2x - b1x, b2y - b1y, a1x, a1y, a2x, a2y, 1);
+    tryAxis(a1x, a1y, a2x - a1x, a2y - a1y, b1x, b1y, b2x, b2y, -1);
+    if (!Number.isFinite(best.depth)) return;
+    // Contact at the crossing point.
+    const s1 = side(a1x, a1y, b1x, b1y, b2x, b2y);
+    const s2 = side(a2x, a2y, b1x, b1y, b2x, b2y);
+    const t = s1 / (s1 - s2);
+    out.push(
+      contact(
+        `${a.id}:${b.id}:x`,
+        a,
+        b,
+        a1x + (a2x - a1x) * t,
+        a1y + (a2y - a1y) * t,
+        best.nx,
+        best.ny,
+        best.depth,
+      ),
+    );
+  };
+
+  const collidePair = (a: Body, b: Body, out: Contact[]) => {
+    const [a1x, a1y, a2x, a2y] = ends(a);
+    const [b1x, b1y, b2x, b2y] = ends(b);
+    const sa1 = side(a1x, a1y, b1x, b1y, b2x, b2y);
+    const sa2 = side(a2x, a2y, b1x, b1y, b2x, b2y);
+    const sb1 = side(b1x, b1y, a1x, a1y, a2x, a2y);
+    const sb2 = side(b2x, b2y, a1x, a1y, a2x, a2y);
+    if (sa1 * sa2 < 0 && sb1 * sb2 < 0) {
+      collideCrossed(a, b, out, [a1x, a1y, a2x, a2y, b1x, b1y, b2x, b2y]);
+      return;
+    }
+    // Not crossing, so the closest approach is at an endpoint of one of
+    // them. Testing both ways also gives two contacts when pills lie side by
+    // side, which is what lets them stack stably.
+    const aEnds = [
+      [a1x, a1y],
+      [a2x, a2y],
+    ];
+    const bEnds = [
+      [b1x, b1y],
+      [b2x, b2y],
+    ];
+    aEnds.forEach(([px, py], i) => {
+      const [qx, qy] = closest(px, py, b1x, b1y, b2x, b2y);
+      pushContact(out, i, a, b, px, py, qx, qy);
+    });
+    bEnds.forEach(([px, py], i) => {
+      const [qx, qy] = closest(px, py, a1x, a1y, a2x, a2y);
+      pushContact(out, 2 + i, a, b, qx, qy, px, py);
+    });
+  };
+
+  const collideWalls = (b: Body, w: number, h: number, out: Contact[]) => {
+    const [x1, y1, x2, y2] = ends(b);
+    [
+      [x1, y1],
+      [x2, y2],
+    ].forEach(([ex, ey], i) => {
+      // Floor and side walls; the top stays open so pills can fly up and
+      // the pile can grow past the card's edge (clipped by the pit).
+      const k = `${b.id}:w${i}`;
+      if (ey + b.r > h)
+        out.push(contact(`${k}f`, b, null, ex, h, 0, -1, ey + b.r - h));
+      if (ex - b.r < 0)
+        out.push(contact(`${k}l`, b, null, 0, ey, 1, 0, b.r - ex));
+      if (ex + b.r > w)
+        out.push(contact(`${k}r`, b, null, w, ey, -1, 0, ex + b.r - w));
+    });
+  };
+
+  const invM = (b: Body | null) => (b && !b.asleep ? 1 : 0);
+  const invI = (b: Body | null) => (b && !b.asleep ? b.invI : 0);
+
+  function wake(b: Body) {
+    b.asleep = false;
+    b.still = 0;
+  }
+
+  const relVel = (c: Contact) => {
+    const { a, b } = c;
+    let vx = a.vx - a.w * c.ray;
+    let vy = a.vy + a.w * c.rax;
+    if (b) {
+      vx -= b.vx - b.w * c.rby;
+      vy -= b.vy + b.w * c.rbx;
+    }
+    return [vx, vy] as const;
+  };
+
+  const prepare = (c: Contact) => {
+    const { a, b, nx, ny } = c;
+    c.rax = c.px - a.x;
+    c.ray = c.py - a.y;
+    c.rbx = b ? c.px - b.x : 0;
+    c.rby = b ? c.py - b.y : 0;
+    c.ma = invM(a);
+    c.mb = invM(b);
+    c.ia = invI(a);
+    c.ib = invI(b);
+    const ran = c.rax * ny - c.ray * nx;
+    const rbn = c.rbx * ny - c.rby * nx;
+    c.kn = c.ma + c.mb + ran * ran * c.ia + rbn * rbn * c.ib;
+    const rat = c.rax * nx + c.ray * ny; // r × t with t = (-ny, nx)
+    const rbt = c.rbx * nx + c.rby * ny;
+    c.kt = c.ma + c.mb + rat * rat * c.ia + rbt * rbt * c.ib;
+    const [vx, vy] = relVel(c);
+    const vn = vx * nx + vy * ny;
+    c.bias = vn < -150 ? -0.2 * vn : 0; // bounce only on real impacts
+  };
+
+  // Warm start: begin from (most of) last substep's impulse so a deep pile
+  // doesn't have to rebuild its support from zero every substep. Runs after
+  // every contact's prepare(), so no restitution target sees these impulses.
+  const warmStart = (c: Contact) => {
+    const prev = warm.get(c.key);
+    if (!prev) return;
+    const { nx, ny } = c;
+    c.jn = prev[0] * 0.8;
+    c.jt = prev[1] * 0.8;
+    apply(c, nx * c.jn - ny * c.jt, ny * c.jn + nx * c.jt);
+  };
+
+  const apply = (c: Contact, jx: number, jy: number) => {
+    const { a, b } = c;
+    a.vx += jx * c.ma;
+    a.vy += jy * c.ma;
+    a.w += (c.rax * jy - c.ray * jx) * c.ia;
+    if (b) {
+      b.vx -= jx * c.mb;
+      b.vy -= jy * c.mb;
+      b.w -= (c.rbx * jy - c.rby * jx) * c.ib;
+    }
+  };
+
+  // Sequential impulses with clamped accumulation: an iteration may take back
+  // part of what an earlier one over-applied, which is what keeps stacks quiet.
+  const solve = (c: Contact) => {
+    if (c.kn <= 0) return;
+    const { nx, ny } = c;
+    const tx = -ny;
+    const ty = nx;
+    let [vx, vy] = relVel(c);
+    const vn = vx * nx + vy * ny;
+    const jn = Math.max(c.jn + (c.bias - vn) / c.kn, 0);
+    const dn = jn - c.jn;
+    c.jn = jn;
+    apply(c, nx * dn, ny * dn);
+
+    [vx, vy] = relVel(c);
+    const vt = vx * tx + vy * ty;
+    const max = FRICTION * c.jn;
+    const jt = Math.max(-max, Math.min(max, c.jt - vt / c.kt));
+    const dt = jt - c.jt;
+    c.jt = jt;
+    apply(c, tx * dt, ty * dt);
+  };
+
+  const correct = (c: Contact) => {
+    // Still overlapping: not done moving, whatever the velocity says
+    // (correction moves positions directly), so don't let it fall asleep.
+    if (c.depth > 2) {
+      c.a.still = 0;
+      if (c.b) c.b.still = 0;
+    }
+    const ma = invM(c.a);
+    const mb = invM(c.b);
+    if (ma + mb === 0) return;
+    const push = (Math.max(0, c.depth - 0.5) * 0.25) / (ma + mb);
+    c.a.x += c.nx * push * ma;
+    c.a.y += c.ny * push * ma;
+    if (c.b) {
+      c.b.x -= c.nx * push * mb;
+      c.b.y -= c.ny * push * mb;
+    }
+  };
+
+  const step = (dt: number, w: number, h: number) => {
+    clock += dt;
+    for (const b of bodies) {
+      if (b.asleep) continue;
+      b.vy += GRAVITY * dt;
+      b.vx *= 0.999;
+      b.vy *= 0.999;
+      b.w *= 0.985;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.a += b.w * dt;
+    }
+
+    // Broad phase: sweep along x.
+    const contacts: Contact[] = [];
+    const sorted = bodies
+      .map((b) => ({ b, lo: b.x - b.half - b.r, hi: b.x + b.half + b.r }))
+      .sort((p, q) => p.lo - q.lo);
+    for (let i = 0; i < sorted.length; i++) {
+      const A = sorted[i].b;
+      if (!A.asleep) collideWalls(A, w, h, contacts);
+      for (
+        let j = i + 1;
+        j < sorted.length && sorted[j].lo <= sorted[i].hi;
+        j++
+      ) {
+        const B = sorted[j].b;
+        if (A.asleep && B.asleep) continue;
+        if (Math.abs(A.y - B.y) > A.half + B.half + A.r + B.r) continue;
+        if (A.burst === B.burst && clock - A.born < BURST_GRACE) continue;
+        // Keep the awake body as `a` so sleeping ones act as static ground.
+        if (A.asleep) collidePair(B, A, contacts);
+        else collidePair(A, B, contacts);
+      }
+    }
+    for (const c of contacts) prepare(c);
+    for (const c of contacts) warmStart(c);
+    for (let k = 0; k < ITERATIONS; k++) for (const c of contacts) solve(c);
+    // A real hit on a sleeping body wakes it for the next substep.
+    for (const c of contacts) if (c.b?.asleep && c.jn > 60) wake(c.b);
+    warm = new Map(contacts.map((c) => [c.key, [c.jn, c.jt]]));
+    for (const c of contacts) correct(c);
+
+    for (const b of bodies) {
+      if (b.asleep) continue;
+      const slow = Math.hypot(b.vx, b.vy) < 30 && Math.abs(b.w) < 0.5;
+      b.still = slow ? b.still + dt : 0;
+      if (b.still > 0.4) {
+        b.asleep = true;
+        b.vx = b.vy = b.w = 0;
+      }
+    }
+
+    // A pill resting entirely above the card can never be seen again (the
+    // pit clips it): drop it, so the pile stays capped at "card full".
+    let culled = false;
+    for (const b of bodies) {
+      const resting = b.asleep || Math.hypot(b.vx, b.vy) < 40;
+      b.above = b.y + b.half + b.r < 0 && resting ? b.above + dt : 0;
+      if (b.above > 0.3) culled = true;
+    }
+    if (culled) {
+      bodies = bodies.filter((b) => {
+        if (b.above <= 0.3) return true;
+        b.el.remove();
+        return false;
+      });
+    }
+  };
+
+  const render = () => {
+    for (const b of bodies) {
+      b.el.style.transform = `translate(${b.x}px, ${b.y}px) translate(-50%, -50%) rotate(${b.a}rad)`;
+    }
+  };
+
+  const frame = (now: number) => {
+    if (!pit?.isConnected) {
+      running = false;
+      return;
+    }
+    const dt = Math.min((now - last) / 1000, 1 / 30);
+    last = now;
+    const w = pit.clientWidth;
+    const h = pit.clientHeight;
+    for (let i = 0; i < SUBSTEPS; i++) step(dt / SUBSTEPS, w, h);
+    render();
+    if (bodies.some((b) => !b.asleep)) requestAnimationFrame(frame);
+    else running = false;
+  };
+
+  const start = () => {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  };
+
+  document.addEventListener('click', (event) => {
+    const pill = (event.target as Element | null)?.closest?.('.handle-pill');
+    if (!(pill instanceof HTMLElement)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const target = pill
+      .closest('[data-pit]')
+      ?.querySelector<HTMLElement>('.handle-pit');
+    if (!target) return;
+    if (target !== pit) {
+      pit = target;
+      bodies = [];
+      warm = new Map();
+    }
+
+    const pitRect = target.getBoundingClientRect();
+    const rect = pill.getBoundingClientRect();
+    const ox = rect.left + rect.width / 2 - pitRect.left;
+    const oy = rect.top + rect.height / 2 - pitRect.top;
+    const burst = ++burstId;
+
+    // Aim each pill at its own landing spot, and solve the launch velocity so
+    // its arc comes down on the pile surface there. Spots go to the lowest
+    // of COLUMNS columns (with some noise), so the pile levels itself out
+    // instead of heaping up next to the handle.
+    const pw = target.clientWidth;
+    const ph = target.clientHeight;
+    const margin = rect.width / 2;
+    const span = Math.max(0, pw - 2 * margin);
+    // Where a pill dropped at x would come to rest (its center's y).
+    const surface = (x: number) => {
+      let top = ph;
+      for (const b of bodies) {
+        const reach = Math.abs(Math.cos(b.a)) * b.half + b.r + rect.width / 3;
+        if (Math.abs(b.x - x) > reach) continue;
+        top = Math.min(top, b.y - Math.abs(Math.sin(b.a)) * b.half - b.r);
+      }
+      return top - rect.height / 2;
+    };
+    const targets = shuffle(
+      Array.from({ length: COLUMNS }, (_, c) => {
+        const x = margin + ((c + 0.2 + Math.random() * 0.6) / COLUMNS) * span;
+        return { x, y: surface(x), score: surface(x) + Math.random() * 40 };
+      })
+        .sort((p, q) => q.score - p.score) // lowest pile first
+        .slice(0, COLORS.length),
+    );
+    // Hand out the six colors so each lands, where possible, away from pills
+    // of its own color already sitting near that spot.
+    const left = shuffle(COLORS.map((_, i) => i));
+    const assigned = targets.map((t) => {
+      const near = new Set(
+        bodies
+          .filter((b) => Math.hypot(b.x - t.x, b.y - t.y) < rect.width * 1.3)
+          .map((b) => b.color),
+      );
+      const pick = left.find((c) => !near.has(c)) ?? left[0];
+      left.splice(left.indexOf(pick), 1);
+      return { ...t, color: pick };
+    });
+
+    assigned.forEach(({ x: tx, y: ty, color }) => {
+      const [bg, fg] = COLORS[color];
+      const el = document.createElement('span');
+      el.textContent = pill.textContent?.trim() ?? '';
+      el.className =
+        'absolute top-0 left-0 flex h-8 items-center rounded-full px-3.5 font-sans text-sm font-medium whitespace-nowrap select-none will-change-transform';
+      el.style.background = bg;
+      el.style.color = fg;
+      target.appendChild(el);
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      const vy = -(380 + Math.random() * 200);
+      const drop = Math.max(0, ty - oy);
+      const flight = (-vy + Math.sqrt(vy * vy + 2 * GRAVITY * drop)) / GRAVITY;
+      bodies.push({
+        id: nextId++,
+        el,
+        x: ox,
+        y: oy,
+        a: 0,
+        vx: (tx - ox) / flight,
+        vy,
+        w: (Math.random() - 0.5) * 10,
+        half: Math.max(0, (width - height) / 2),
+        r: height / 2,
+        invI: 12 / (width * width + height * height),
+        burst,
+        color,
+        born: clock,
+        asleep: false,
+        still: 0,
+        above: 0,
+      });
+    });
+
+    if (bodies.length > MAX_BODIES) {
+      for (const b of bodies.splice(0, bodies.length - MAX_BODIES))
+        b.el.remove();
+      bodies.forEach(wake);
+    }
+    render();
+    start();
+  });
+</script>

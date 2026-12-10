@@ -13,19 +13,19 @@ const { locale, label } = Astro.props;
 <details class="group relative">
   <summary
     aria-label={`${label}: ${LOCALE_LABELS[locale]}`}
-    class="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-[13px] text-fg-subtle transition-colors select-none hover:bg-bg-muted hover:text-fg [&::-webkit-details-marker]:hidden"
+    class="state-layer flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3.5 text-[13px] text-fg-muted select-none [&::-webkit-details-marker]:hidden"
   >
     <Icon name="globe" class="h-3.25 w-3.25" />
     <span>{LOCALE_LABELS[locale]}</span>
   </summary>
-  <div class="dropdown-panel absolute right-0 top-full z-10 mt-1 flex min-w-28 flex-col gap-0.5 rounded-lg border border-border bg-bg p-1 shadow-lg shadow-black/10">
+  <div class="dropdown-panel absolute right-0 top-full z-10 mt-2 flex min-w-36 flex-col gap-0.5 rounded-[24px] bg-surface-high p-1.5 shadow-lg shadow-black/20">
     {LOCALES.map((l) => (
       <a
         href={`/${l}/`}
         aria-current={l === locale ? 'true' : undefined}
         class:list={[
-          'rounded px-3 py-1.5 text-[13px] hover:bg-bg-muted hover:text-fg',
-          l === locale ? 'bg-bg-muted text-fg' : 'text-fg-muted',
+          'state-layer flex h-9 items-center rounded-full px-4 text-[13px]',
+          l === locale ? 'bg-tonal font-medium text-on-tonal' : 'text-fg-muted',
         ]}
       >
         {LOCALE_LABELS[l]}

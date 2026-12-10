@@ -1,5 +1,5 @@
 ---
-import { ICONS, BRAND_ICONS, type AnyIconName } from '../icons';
+import { ICONS, BRAND_ICONS, MATERIAL_ICONS, type AnyIconName } from '../icons';
 
 interface Props extends astroHTML.JSX.SVGAttributes {
   name: AnyIconName;
@@ -9,9 +9,19 @@ const { name, ...rest } = Astro.props;
 const brand = (
   BRAND_ICONS as Record<string, (typeof BRAND_ICONS)[keyof typeof BRAND_ICONS]>
 )[name];
+const material = (MATERIAL_ICONS as Record<string, string>)[name];
 ---
 
-{brand ? (
+{material ? (
+  <svg
+    viewBox="0 -960 960 960"
+    fill="currentColor"
+    aria-hidden="true"
+    focusable="false"
+    {...rest}
+    set:html={material}
+  />
+) : brand ? (
   <svg
     viewBox={brand.viewBox}
     aria-hidden="true"

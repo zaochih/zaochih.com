@@ -1,47 +1,84 @@
 @import 'tailwindcss';
 
+/* Material-style tonal palette derived from the brand blue (#3a5e78, hue
+   ~205°): every neutral carries a faint blue tint instead of pure zinc.
+   - bg: page surface; surface / surface-high: the rounded containers and
+     chips sitting on it (bg-muted is kept as an alias of surface-high).
+   - primary / on-primary: the one accent (links, section titles, ring);
+     dark mode uses the lightened brand #92bdde.
+   - tonal / on-tonal: the "secondary container" fill for contact chips and
+     the selected item in menus. */
 :root {
-  --bg: #09090b;
-  --bg-muted: #111113;
-  --border: #26262a;
-  --border-strong: #3a3a40;
-  --fg: #fafafa;
-  --fg-muted: #a1a1aa;
-  --fg-subtle: #7d7d86;
-  --ring: #7d7d86;
+  --bg: #0f1418;
+  --surface: #192026;
+  --surface-high: #232a31;
+  --bg-muted: #232a31;
+  --border: #323a41;
+  --border-strong: #434b53;
+  --fg: #e0e4e8;
+  --fg-muted: #c0c7cd;
+  --fg-subtle: #8c949a;
+  --primary: #92bdde;
+  --on-primary: #0d3349;
+  --tonal: #2b3a46;
+  --on-tonal: #d2e5f5;
+  --ring: #92bdde;
   /* LinkedIn's standard brand blue reads poorly against a dark background
      (~3.5:1), so use the white variant LinkedIn's own brand guidelines
      provide for dark backgrounds instead. */
   --linkedin-color: #ffffff;
-  /* Brand colour, same in both themes: it only fills blocks with white text on top
+  /* Tickets.astro: the pink paper of a China Railway "red ticket", its red
+     serial-number ink, and the printed text. */
+  --ticket: #3a2629;
+  --ticket-ink: #f08a92;
+  --on-ticket: #f3dfe0;
+  /* Brand color, same in both themes: it only fills blocks with white text on top
      (6.9:1). Also hard-coded in public/favicon.svg and ConsoleEasterEgg.astro,
      which cannot read CSS variables. */
   --brand: #3a5e78;
 }
 
 :root[data-theme='light'] {
-  --bg: #ffffff;
-  --bg-muted: #f4f4f5;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --fg: #09090b;
-  --fg-muted: #52525b;
-  --fg-subtle: #71717a;
-  --ring: #71717a;
+  --bg: #f5f8fb;
+  --surface: #e9eef2;
+  --surface-high: #dfe5ea;
+  --bg-muted: #dfe5ea;
+  --border: #c3cad0;
+  --border-strong: #a9b1b8;
+  --fg: #161c20;
+  --fg-muted: #3f474d;
+  --fg-subtle: #5c646a;
+  --primary: #3a5e78;
+  --on-primary: #ffffff;
+  --tonal: #d0e3f3;
+  --on-tonal: #0d2a3d;
+  --ring: #3a5e78;
   --linkedin-color: #0a66c2;
+  --ticket: #f6d8da;
+  --ticket-ink: #b3262f;
+  --on-ticket: #2a1618;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']):not([data-theme='light']) {
-    --bg: #ffffff;
-    --bg-muted: #f4f4f5;
-    --border: #e4e4e7;
-    --border-strong: #d4d4d8;
-    --fg: #09090b;
-    --fg-muted: #52525b;
-    --fg-subtle: #71717a;
-    --ring: #71717a;
+    --bg: #f5f8fb;
+    --surface: #e9eef2;
+    --surface-high: #dfe5ea;
+    --bg-muted: #dfe5ea;
+    --border: #c3cad0;
+    --border-strong: #a9b1b8;
+    --fg: #161c20;
+    --fg-muted: #3f474d;
+    --fg-subtle: #5c646a;
+    --primary: #3a5e78;
+    --on-primary: #ffffff;
+    --tonal: #d0e3f3;
+    --on-tonal: #0d2a3d;
+    --ring: #3a5e78;
     --linkedin-color: #0a66c2;
+    --ticket: #f6d8da;
+    --ticket-ink: #b3262f;
+    --on-ticket: #2a1618;
   }
 }
 
@@ -55,6 +92,15 @@
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
   --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-high: var(--surface-high);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-tonal: var(--tonal);
+  --color-on-tonal: var(--on-tonal);
+  --color-ticket: var(--ticket);
+  --color-ticket-ink: var(--ticket-ink);
+  --color-on-ticket: var(--on-ticket);
   /* 'Google Sans Flex' is deliberately not backed by any @font-face/webfont
      — no url() src, nothing to fetch or swap in, ever. It's here purely so
      that visitors who happen to have it installed locally get it; everyone
@@ -96,7 +142,48 @@ html,
 body {
   background: var(--color-bg);
   color: var(--color-fg);
+}
+
+/* Font smoothing per theme, same approach as toursline.cn and lczblog.
+   Dark (the default here) keeps `auto`: `antialiased` drops the font's
+   weight compensation and light-on-dark text turns noticeably thin.
+   Light text on white can take `antialiased`. Both light branches are
+   listed: explicit choice, and following the system with no choice made. */
+:root[data-theme='light'] body {
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* With smoothing back to `auto` in dark, CJK at 14px and below blurs
+   together at 500: drop small medium-weight text one step there. Written
+   as "not light" because dark is this site's default theme. */
+:root:not([data-theme='light'])
+  :is(
+    .text-xs,
+    .text-sm,
+    [class~='text-[13px]'],
+    [class~='text-[14px]']
+  ).font-medium {
+  font-weight: 400;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])
+    :is(
+      .text-xs,
+      .text-sm,
+      [class~='text-[13px]'],
+      [class~='text-[14px]']
+    ).font-medium {
+    font-weight: 500;
+  }
 }
 
 body {
@@ -151,7 +238,7 @@ details.closing > .dropdown-panel {
    background-image's size instead — the standard trick for a "growing
    highlight" reveal. */
 .rich-link {
-  background-image: linear-gradient(var(--fg), var(--fg));
+  background-image: linear-gradient(var(--primary), var(--primary));
   background-repeat: no-repeat;
   background-position: 0 100%;
   /* Rest: "100%" means the text's own content box, so the thin underline
@@ -160,9 +247,10 @@ details.closing > .dropdown-panel {
   background-size: 100% 1px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  color: var(--fg);
+  color: var(--primary);
   font-weight: 500;
   text-decoration: none;
+  border-radius: 0.3em;
   padding: 0 0.2em;
   margin: 0 -0.2em;
   transition:
@@ -175,11 +263,67 @@ details.closing > .dropdown-panel {
      breathing room instead of just the text. */
   background-origin: padding-box;
   background-size: 100% 100%;
-  color: var(--bg);
+  color: var(--on-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rich-link {
     transition: none;
+  }
+}
+
+/* Material "state layer": a translucent wash of the element's own text
+   color on hover/press, so every filled chip or button gets the same
+   feedback whatever its fill. */
+.state-layer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.state-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.state-layer:hover::after {
+  opacity: 0.08;
+}
+
+.state-layer:active::after {
+  opacity: 0.12;
+}
+
+/* Ripple: a circle of the text color that grows from the press point.
+   Spawned by Ripple.astro on pointerdown; it expands while the pointer is
+   held, then fades out (`.ripple-out`) on release. */
+.ripple {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.14;
+  pointer-events: none;
+  transform: scale(0);
+  animation: ripple-grow 450ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.ripple.ripple-out {
+  transition: opacity 300ms ease;
+  opacity: 0;
+}
+
+@keyframes ripple-grow {
+  to {
+    transform: scale(1);
   }
 }

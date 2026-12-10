@@ -16,8 +16,9 @@ This is a static personal profile site built with Astro. The project uses:
 ### Project Structure
 
 - `src/data/index.ts` - all page content for every locale (tagline, bio, contact, tags, languages, visited regions); edit here for copy changes
+- `src/data/ticket-outlines.ts` - generated (do not edit): Source Han Serif outlines of every Chinese string on the visited-region tickets plus the circled 售. Re-run `python3 scripts/outline-tickets.py` (needs `fonttools`, Node, and Source Han Serif's `SourceHanSerif.ttc` installed locally) after changing any region name or ticket station; `Tickets.astro` throws at build time if an outline is missing
 - `src/utils/richText.ts` - parses the small inline-tag syntax (`<b>`, `<code>`, `<a href="…">`, `<rainbow>`) used inside `bio.template` and tag strings
-- `src/icons.ts` - two icon registries: `ICONS` (neutral lucide-derived stroke icons, tinted via `currentColor`) and `BRAND_ICONS` (self-colored brand marks: X/Twitter, LinkedIn)
+- `src/icons.ts` - three icon registries: `ICONS` (neutral lucide-derived stroke icons, tinted via `currentColor`), `BRAND_ICONS` (self-colored brand marks: X/Twitter, LinkedIn) and `MATERIAL_ICONS` (Material Symbols Outlined path data, filled, used for the per-tag icons)
 - `src/layouts/Base.astro` - HTML shell: head/meta (SEO, Open Graph/Twitter, hreflang), `ClientRouter` for view-transition page swaps, theme-flash-prevention script, page container
 - `src/components/Profile.astro` - renders the whole profile page body for a given locale
 - `src/components/RichText.astro` - renders one `parseRichText` token stream (bold/code/rainbow/link) as markup
@@ -66,12 +67,16 @@ This is a static personal profile site built with Astro. The project uses:
 - zh-TW is written for a Taiwan-reading audience, not a straight simplified→traditional character conversion — mainland-specific terms and phrasing get re-localized (e.g. the major name), while real proper nouns (place names, the university's actual name) are just script-converted
 - Locale routing is static/path-based; there is no runtime language switch, only navigation between `/zh-CN/`, `/zh-TW/`, `/en-US/`
 
-### Design constraints (carried over from the redesign)
+### Design constraints (Material-flavored redesign)
 
-- No card containers, no badge walls, no gradients/glows, no emoji
-- Neutral zinc-scale palette; almost no brand/accent color, except the two intentional exceptions: the `@handle` badge (brand blue) and the X/LinkedIn brand marks in the contact row
+- Loosely Material 3 in look, not in spec: large-radius (28px) `bg-surface` containers for the hero and each section, pill chips for every list item, round icon buttons, and the `.state-layer` hover wash instead of background-color swaps
+- Tonal palette derived from the brand blue `#3a5e78` (see the comment atop `global.css`); `primary` (dark: `#92bdde`) is the single accent, used for section titles, inline links and the focus ring. Contact links are `tonal` chips; everything else stays neutral
+- No gradients/glows, no emoji, no elevation shadows on containers (only the dropdown panel floats)
 - Body text font stack leads with `'Google Sans Flex'` but with no `@font-face`/webfont backing it at all — no url() src, no file, no Google Fonts link. It's there only for visitors who happen to have it installed locally; everyone else falls through immediately to the system stack (`-apple-system`/`BlinkMacSystemFont`/`Segoe UI`, per-locale PingFang SC/TC / Microsoft YaHei/JhengHei UI for CJK). A self-hosted webfont (even base64-inlined, with `font-display` tuned every which way) reliably still reflowed text once/if it swapped in — visibly shifting the tagline's line wrap and the contact-row icons — so there is deliberately no async font load of any kind to avoid at all; system monospace stack for eyebrows/labels, same reasoning
-- Every section below the hero (languages/tags/visited regions) reads as the same plain "label / label / label" flowing list — no section is more table-like or boxed than another
+- Languages / tags / visited regions form one Material "segmented list" below the hero card: one item per group (leading tonal icon, headline, then the entries), 2px gaps, elliptical outer corners matching the hero card. Languages and tags are neutral `surface-high` chips (text selectable); visited regions are tiny China Railway tickets (`Tickets.astro`): top right the issuing-station mark (a station actually visited, from `BEENTO_TICKETS` in `src/data/index.ts`, index-aligned with every locale's `beento`, then a circled 售), the Chinese name in Song type over the en-US name (all the Song type is pre-outlined Source Han Serif; screen readers get only each region's name, once, in the page's language, and every other ticket detail is aria-hidden), and as a big faint bottom-right backdrop that station's 12306 telegraph code (`code`), and a conductor's punch notch clipped out of the bottom edge; home regions are pink red tickets (`ticket`/`ticket-ink`/`on-ticket` tokens), the rest blue tickets in the tonal colors; the last row stretches to fill so the ticket(s) in the section's bottom corner(s) get a 16px outer corner, concentric with the section
+- Easter egg: clicking the `@handle` pill (`Handle.astro`) bursts rainbow copies of it that fall and pile up in the hero card's `.handle-pit` layer (behind the content, clipped to the card) with a small hand-rolled capsule rigid-body sim; pills resting fully above the card are culled
+- Every interactive pill/button carries `.state-layer` (hover wash, no text selection) and gets a ripple from `src/components/Ripple.astro`
+- Dark mode keeps `-webkit-font-smoothing: auto` and drops small (≤14px) `font-medium` text to 400; light uses `antialiased` (same as toursline.cn / lczblog)
 
 ### File Operations
 

@@ -4,6 +4,8 @@ import RichText from './RichText.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import LangToggle from './LangToggle.astro';
 import Icon from './Icon.astro';
+import Handle from './Handle.astro';
+import Tickets from './Tickets.astro';
 
 interface Props {
   locale: Locale;
@@ -27,117 +29,137 @@ const siteControlsLabel: Record<Locale, string> = {
   'zh-TW': '語言與主題',
   'en-US': 'Language and theme',
 };
+
+// Corners are elliptical so the @handle pill (radius 16) sits concentric in
+// the hero card's corner without touching the padding: horizontal radius =
+// 16 + left gap, vertical = 16 + top gap (20/24px on phones, 32/28px from sm).
+const container =
+  'rounded-[36px_/_40px] bg-surface px-5 py-6 sm:rounded-[48px_/_44px] sm:px-8 sm:py-7';
+
+// Languages / tags / regions as one Material "segmented list": each group is
+// a list item (leading icon, headline, then its entries as chips).
+const groups = [
+  { icon: 'languages', title: p.eyebrows.languages, kind: 'languages' },
+  { icon: 'tag', title: p.eyebrows.tags, kind: 'tags' },
+  { icon: 'map-pin', title: p.eyebrows.beento, kind: 'beento' },
+] as const;
+// A 16px radius on a 32px-tall chip is a full pill; if a chip ever has to
+// wrap (very narrow screens) it grows into a rounded rectangle instead.
+const chip =
+  'inline-flex min-h-8 flex-wrap items-center gap-x-1.5 rounded-2xl bg-surface-high px-3.5 py-1.5 leading-5';
 ---
 
-<div class="px-4.5 pb-8 pt-12 sm:px-6 sm:pb-10 sm:pt-16">
-  <div class="mb-12 flex items-center justify-between">
-    <h1 class="bg-brand px-2 py-1 font-sans text-sm font-medium text-white">
-      {p.handle}
-    </h1>
-    <nav
-      class="flex items-center gap-0.5"
-      aria-label={siteControlsLabel[locale]}
+<div class="flex flex-col gap-4 px-3 pb-8 pt-6 sm:px-4 sm:pt-12">
+  <div class:list={[container, 'relative pt-5 sm:pt-6']} data-pit>
+    <div
+      class="handle-pit pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+      aria-hidden="true"
+    ></div>
+    <div class="relative mb-7 flex items-center justify-between">
+      <Handle handle={p.handle} />
+      <nav
+        class="flex items-center gap-1"
+        aria-label={siteControlsLabel[locale]}
+      >
+        <LangToggle locale={locale} label={langToggleLabel[locale]} />
+        <ThemeToggle label={themeToggleLabel[locale]} />
+      </nav>
+    </div>
+
+    {/* <p>, not <div>: Chrome's reading mode (and "Listen to this page")
+        only lifts paragraphs and headings into its simplified page. */}
+    <p
+      class:list={[
+        'relative text-[20px] leading-[1.55] font-medium text-fg sm:text-[24px]',
+        locale === 'en-US' && 'max-w-130',
+      ]}
     >
-      <LangToggle locale={locale} label={langToggleLabel[locale]} />
-      <ThemeToggle label={themeToggleLabel[locale]} />
-    </nav>
+      {p.tagline}
+    </p>
+
+    <p
+      class:list={[
+        'relative mt-5 text-[15.5px] leading-[1.9] text-fg-muted',
+        locale === 'en-US' && 'max-w-125',
+      ]}
+    >
+      <RichText text={p.bio.template} />
+    </p>
+
+    <ul class="relative mt-6 flex flex-wrap gap-2 text-[14px]">
+      {p.contact.map((item) => {
+        const accessibleText = item.href.startsWith('mailto:')
+          ? item.href.slice('mailto:'.length)
+          : item.text;
+        return (
+          <li>
+            <a
+              href={item.href}
+              target="_blank"
+              rel="noopener me"
+              aria-label={`${item.alt}: ${accessibleText}`}
+              class="state-layer inline-flex h-8 items-center gap-1.5 rounded-full bg-tonal px-3.5 text-[14px] font-medium text-on-tonal no-underline"
+            >
+              {item.icon && <Icon name={item.icon} class="h-3.5 w-auto" />}
+              {item.name && <span class="sr-only">{item.name} </span>}
+              <span>{item.text}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   </div>
 
-  <div
-    class:list={[
-      'text-[19px] leading-[1.65] font-medium text-fg sm:text-[22px]',
-      locale === 'en-US' && 'max-w-120',
-    ]}
-  >
-    {p.tagline}
+  <div class="flex flex-col gap-0.5">
+    {groups.map((group) => (
+      <section class="flex gap-4 rounded-md bg-surface px-5 py-6 first:rounded-t-[36px_40px] last:rounded-b-[36px_40px] sm:first:rounded-t-[48px_44px] sm:last:rounded-b-[48px_44px] sm:gap-5 sm:px-8 sm:py-7">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tonal text-on-tonal">
+          <Icon name={group.icon} class="h-4.5 w-4.5" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <h2 class="flex min-h-11 items-center text-[17px] font-medium text-fg">
+            {group.title}
+          </h2>
+          {group.kind === 'beento' ? (
+            <Tickets locale={locale} />
+          ) : (
+            <ul class="mt-4 -ml-15 flex flex-wrap gap-2 text-[14.5px] text-fg-muted sm:mt-2 sm:ml-0">
+              {group.kind === 'languages' &&
+                p.languages.map((lang) => (
+                  <li class={chip}>
+                    {/* One flex item with a real space inside: a CSS gap
+                        between separate items leaves no text separator, so
+                        reading mode / text extraction ran the words together. */}
+                    <span>
+                      <span class="text-fg">{lang.name}</span>{' '}
+                      <span class="ml-0.5 text-fg-subtle">{lang.level}</span>
+                    </span>
+                  </li>
+                ))}
+              {group.kind === 'tags' &&
+                p.tags.map((tag) => (
+                  <li class:list={[chip, 'pl-2.5']}>
+                    <Icon name={tag.icon} class="h-4.5 w-4.5 text-fg-subtle" />
+                    <span>
+                      <RichText text={tag.text} />
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    ))}
   </div>
 
-  <div
-    class:list={[
-      'mt-7 text-[15.5px] leading-[1.9] text-fg-muted',
-      locale === 'en-US' && 'max-w-125',
-    ]}
-  >
-    <RichText text={p.bio.template} />
-  </div>
-
-  <ul class="mt-7 flex flex-wrap items-center gap-2.5 text-[14.5px]">
-    {p.contact.map((item) => {
-      const accessibleText = item.href.startsWith('mailto:')
-        ? item.href.slice('mailto:'.length)
-        : item.text;
-      return (
-        <li class="flex items-center gap-x-2.5 not-first:before:text-border-strong not-first:before:content-['/']">
-          <a
-            href={item.href}
-            target="_blank"
-            rel="noopener me"
-            aria-label={`${item.alt}: ${accessibleText}`}
-            class="inline-flex items-center gap-1.5 text-fg-muted no-underline hover:text-fg"
-          >
-            {item.icon && <Icon name={item.icon} class="h-3.5 w-auto" />}
-            {item.name && <span class="sr-only">{item.name} </span>}
-            <span>{item.text}</span>
-          </a>
-        </li>
-      );
-    })}
-  </ul>
+  <footer class="px-5 pt-5 text-center font-mono text-xs text-fg-subtle sm:px-8">
+    <a
+      href={p.footer.href}
+      target="_blank"
+      rel="noopener"
+      class="hover:text-fg"
+    >
+      {p.footer.text}
+    </a>
+  </footer>
 </div>
-
-<section class="border-t border-border px-4.5 py-5.5 sm:px-6 sm:py-7">
-  <h2 class="mb-3.5 font-sans text-[11px] font-medium tracking-wide text-fg-subtle">
-    {p.eyebrows.languages}
-  </h2>
-  <ul class="flex flex-col gap-y-2 text-[15px] text-fg-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5">
-    {p.languages.map((lang) => (
-      <li class="flex items-center gap-x-2.5 sm:not-first:before:text-border-strong sm:not-first:before:content-['/']">
-        <span class="inline-flex items-center gap-1.5">
-          <span>{lang.name}</span>
-          <span class="before:mr-1.5 before:text-border-strong before:content-['·']">
-            {lang.level}
-          </span>
-        </span>
-      </li>
-    ))}
-  </ul>
-</section>
-
-<section class="border-t border-border px-4.5 py-5.5 sm:px-6 sm:py-7">
-  <h2 class="mb-3.5 font-sans text-[11px] font-medium tracking-wide text-fg-subtle">
-    {p.eyebrows.tags}
-  </h2>
-  <ul class="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[15px] text-fg-muted">
-    {p.tags.map((tag) => (
-      <li class="flex items-center gap-x-2.5 not-first:before:text-border-strong not-first:before:content-['/']">
-        <span class="inline-flex items-center">
-          <RichText text={tag} />
-        </span>
-      </li>
-    ))}
-  </ul>
-</section>
-
-<section class="border-t border-border px-4.5 py-5.5 sm:px-6 sm:py-7">
-  <h2 class="mb-3.5 font-sans text-[11px] font-medium tracking-wide text-fg-subtle">
-    {p.eyebrows.beento}
-  </h2>
-  <ul class="flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[15px] text-fg-muted">
-    {p.beento.map((region) => (
-      <li class="flex items-center gap-x-2.5 not-first:before:text-border-strong not-first:before:content-['/']">
-        <span>{region}</span>
-      </li>
-    ))}
-  </ul>
-</section>
-
-<footer class="border-t border-border px-4.5 py-8 font-mono text-xs text-fg-subtle sm:px-6">
-  <a
-    href={p.footer.href}
-    target="_blank"
-    rel="noopener"
-    class="text-fg-muted hover:text-fg"
-  >
-    {p.footer.text}
-  </a>
-</footer>

@@ -1,0 +1,188 @@
+---
+// Visited regions as tiny China Railway tickets: top right the issuing-station
+// mark (a station actually visited there, from BEENTO_TICKETS, then a circled
+// 售), then the region's Chinese name in heavy Song type with its romanization
+// underneath. Every locale prints the Chinese name (en-US borrows zh-CN's) over
+// the en-US name, as real tickets do. Home regions (born / grew up) are pink
+// "red tickets" (`ticket` tokens); the rest are the old blue tickets, in the
+// tonal colors. The station's 12306 telegraph code is a big faint backdrop in
+// the bottom-right corner.
+//
+// All the Song type is pre-outlined Source Han Serif (TICKET_OUTLINES, from
+// scripts/outline-tickets.py), so every visitor sees the same face with no font
+// download.
+//
+// Screen readers get only what the list means: each region's name, once, in
+// the page's language (the Chinese name's hidden text layer on zh pages, with
+// the romanization hidden; the visible English name on en-US). Everything else
+// (station mark, telegraph code, punch, outlines) is ticket decoration and
+// aria-hidden, though the station's text layer still serves find-in-page.
+import { BEENTO_TICKETS, profile, type Locale } from '../data';
+import { SHOU, TICKET_OUTLINES } from '../data/ticket-outlines';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const hant = locale === 'zh-TW';
+const en = locale === 'en-US';
+const script = hant ? 'TC' : 'SC';
+const lang = hant ? 'zh-Hant' : 'zh-Hans';
+// For the transparent text layers under the outlines: Chrome paints a
+// find-in-page match's text opaque, so set it in the outlines' own face
+// (Source Han Serif first, then other Song) to land on the drawn glyphs.
+// Names only, nothing downloaded.
+const song = `font-family:${
+  hant
+    ? "'Source Han Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU'"
+    : "'Source Han Serif SC','Noto Serif CJK SC','Songti SC','SimSun'"
+},serif`;
+const zh = profile[hant ? 'zh-TW' : 'zh-CN'].beento;
+const roman = profile['en-US'].beento;
+if (
+  zh.length !== BEENTO_TICKETS.length ||
+  roman.length !== BEENTO_TICKETS.length
+) {
+  throw new Error('beento names and BEENTO_TICKETS are out of step');
+}
+
+function outline(kind: 'name' | 'station', text: string) {
+  const o = TICKET_OUTLINES[`${kind}:${script}:${text}`];
+  if (!o) {
+    throw new Error(
+      `No outline for ${kind} "${text}": run python3 scripts/outline-tickets.py`,
+    );
+  }
+  return o;
+}
+
+const tickets = BEENTO_TICKETS.map((t, i) => ({
+  station: hant ? (t.hant ?? t.station) : t.station,
+  stationPath: outline('station', hant ? (t.hant ?? t.station) : t.station),
+  home: t.home,
+  name: zh[i],
+  namePath: outline('name', zh[i]),
+  roman: roman[i],
+  code: t.code,
+  punch: punch(i),
+}));
+
+// The conductor's platform check: a small bite out of the bottom edge, as a
+// clip-path. Shape (trapezoid / V / square, like different stations' ticket
+// punches) and position (middle stretch of the edge, clear of the
+// romanization at bottom left) vary by index; fixed, not random.
+function punch(i: number) {
+  const x = [62, 48, 70, 55, 66, 44, 58, 72, 50, 64, 46][i % 11];
+  const at = (dx: number, dy: number) =>
+    `calc(${x}% + ${dx}px) calc(100% - ${dy}px)`;
+  const bite = [
+    [at(4, 0), at(2.5, 5), at(-2.5, 5), at(-4, 0)], // trapezoid
+    [at(3.5, 0), at(0, 5), at(-3.5, 0)], // V
+    [at(3, 0), at(3, 4.5), at(-3, 4.5), at(-3, 0)], // square
+  ][i % 3];
+  return `clip-path:polygon(0 0,100% 0,100% 100%,${bite.join(',')},0 100%)`;
+}
+
+// Baselines for the outlines (baseline at y=0 in the path data). Source Han's
+// ideographic em box runs 0.88em above the baseline to 0.12em below, so its
+// middle is 0.38em above it: the station (10px) is centered on y=8, the ring's
+// center; the name (19px) has its em box centered in a 24px line.
+const STATION_BASELINE = 8 + 0.38 * 10;
+const NAME_BASELINE = (24 - 19) / 2 + 0.88 * 19;
+
+// 3 per row on phones, 6 from `sm`; the last row's tickets grow to fill it, so
+// a ticket always sits in the section's bottom corner(s). Those outer corners
+// get 16px, concentric with the section (36/40px radius minus 20/24px padding
+// on phones, 48/44px minus 32/28px from `sm`: 16px both ways). From `sm` the
+// list is indented past the icon, so only the bottom-right one touches.
+const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
+---
+
+<ul class="mt-4 -ml-15 flex flex-wrap gap-2 select-none sm:mt-2 sm:ml-0">
+  {tickets.map(
+    ({ station, stationPath, home, name, namePath, roman, code, punch }, i) => (
+      <li
+        class:list={[
+          'relative isolate flex grow basis-[calc((100%-1rem)/3)] flex-col overflow-hidden rounded-[10px] px-2.5 pt-1.5 pb-2 last:rounded-br-2xl sm:basis-[calc((100%-2.5rem)/6)]',
+          i === lastRowStart && 'max-sm:rounded-bl-2xl',
+          home ? 'bg-ticket text-on-ticket' : 'bg-tonal text-on-tonal',
+        ]}
+        style={punch}
+      >
+        {/* Transparent real text under each outline (earlier in DOM order,
+            the outlines `relative` on top): find-in-page matches it and lands
+            its highlight on the drawn word, under the glyphs. The station is
+            aria-hidden (decoration); the region name is what screen readers
+            read on zh pages. The station ends 19px from the right edge: the
+            ring's 10px inset + 6.5px radius + 2.5px gap. */}
+        <span
+          class="absolute top-0.5 right-[19px] text-[10px] leading-4 font-semibold whitespace-nowrap text-transparent [&::search-text]:text-transparent"
+          style={song}
+          lang={lang}
+          aria-hidden="true"
+        >
+          {station}
+        </span>
+        {/* Issuing-station mark: station name, then the ring with 售, its
+              center 10px from the top and right edges (concentric with the
+              10px corner). The nested svg at x=100% puts the origin at the
+              right edge. */}
+        <svg
+          class:list={[
+            'relative -mt-1 -mr-[7.5px] h-4 w-[calc(100%+7.5px)] shrink-0 overflow-visible',
+            home ? 'text-ticket-ink' : 'text-primary',
+          ]}
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <svg x="100%" overflow="visible">
+            <path
+              transform={`translate(${-16.5 - stationPath.w} ${STATION_BASELINE})`}
+              d={stationPath.d}
+            />
+            <circle
+              cx="-7.5"
+              cy="8"
+              r="6.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+            />
+            <path transform="translate(-7.5 8)" d={SHOU} />
+          </svg>
+        </svg>
+        <span class="relative mt-auto flex h-6 shrink-0">
+          <span
+            class="absolute inset-y-0 left-0 text-[19px] leading-6 font-black tracking-wide whitespace-nowrap text-transparent [&::search-text]:text-transparent"
+            style={song}
+            lang={lang}
+            aria-hidden={en ? 'true' : undefined}
+          >
+            {name}
+          </span>
+          <svg
+            class="relative h-6 overflow-visible"
+            width={namePath.w}
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path transform={`translate(0 ${NAME_BASELINE})`} d={namePath.d} />
+          </svg>
+        </span>
+        <span
+          class="text-[10px] leading-3 whitespace-nowrap opacity-70"
+          aria-hidden={en ? undefined : 'true'}
+        >
+          {roman}
+        </span>
+        <span
+          class="absolute right-2 bottom-1 -z-10 font-mono text-[30px] leading-none font-bold tracking-tight opacity-[0.12]"
+          aria-hidden="true"
+        >
+          {code}
+        </span>
+      </li>
+    ),
+  )}
+</ul>

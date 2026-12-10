@@ -1,0 +1,44 @@
+<script>
+  // Material ripple for every `.state-layer` element. Delegated on
+  // `document` (survives view-transition swaps, see AGENTS.md); this script
+  // runs once per session.
+  document.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const host = (event.target as Element | null)?.closest?.('.state-layer');
+    if (!(host instanceof HTMLElement)) return;
+
+    const rect = host.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    // Radius reaching the farthest corner from the press point.
+    const r = Math.hypot(
+      Math.max(x, rect.width - x),
+      Math.max(y, rect.height - y),
+    );
+
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.setAttribute('aria-hidden', 'true');
+    Object.assign(ripple.style, {
+      width: `${r * 2}px`,
+      height: `${r * 2}px`,
+      left: `${x - r}px`,
+      top: `${y - r}px`,
+    });
+    host.appendChild(ripple);
+
+    const pressedAt = performance.now();
+    const release = () => {
+      // Let the grow animation get most of the way before fading out, so a
+      // quick tap still shows a visible ripple.
+      const wait = Math.max(0, 225 - (performance.now() - pressedAt));
+      setTimeout(() => {
+        ripple.classList.add('ripple-out');
+        setTimeout(() => ripple.remove(), 320);
+      }, wait);
+    };
+    window.addEventListener('pointerup', release, { once: true });
+    window.addEventListener('pointercancel', release, { once: true });
+  });
+</script>

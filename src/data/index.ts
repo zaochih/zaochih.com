@@ -1,4 +1,4 @@
-import type { AnyIconName } from '../icons';
+import type { AnyIconName, MaterialIconName } from '../icons';
 
 export const LOCALES = ['zh-CN', 'zh-TW', 'en-US'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -15,7 +15,7 @@ export const HTML_LANG: Record<Locale, string> = {
   'en-US': 'en-US',
 };
 
-export const SITE_URL ='https://about.zaochih.com';
+export const SITE_URL = 'https://about.zaochih.com';
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   'zh-CN': '简体中文',
@@ -68,10 +68,39 @@ export interface ProfileContent {
   easterEgg: EasterEgg;
   contact: ContactLink[];
   languages: LanguageEntry[];
-  tags: string[];
+  /** `text` may use the rich-text tags (see Bio). */
+  tags: { icon: MaterialIconName; text: string }[];
+  /** Names only; ticket stations come from BEENTO_TICKETS, matched by index. */
   beento: string[];
   footer: { text: string; href: string };
 }
+
+/**
+ * Per `beento` region, in the same order as every locale's `beento` list: a
+ * station I've actually been to there and its 12306 telegraph code, printed
+ * on the region's ticket (Tickets.astro) as the issuing station ("…售") and a
+ * faint backdrop; `hant` is the station's Traditional spelling for zh-TW where
+ * it differs (en-US uses the Simplified one). `home` marks where I was born /
+ * grew up, drawn highlighted.
+ */
+export const BEENTO_TICKETS: {
+  station: string;
+  hant?: string;
+  code: string;
+  home?: true;
+}[] = [
+  { station: '郑州东', hant: '鄭州東', code: 'ZAF', home: true }, // Henan
+  { station: '重庆北', hant: '重慶北', code: 'CUW', home: true }, // Chongqing
+  { station: '广安', hant: '廣安', code: 'VJW' }, // Sichuan
+  { station: '济南', hant: '濟南', code: 'JNK' }, // Shandong
+  { station: '汉中', hant: '漢中', code: 'HOY' }, // Shaanxi
+  { station: '北京', code: 'BJP' }, // Beijing
+  { station: '武汉', hant: '武漢', code: 'WHN' }, // Hubei
+  { station: '上海虹桥', hant: '上海虹橋', code: 'AOH' }, // Shanghai
+  { station: '福州', code: 'FZS' }, // Fujian
+  { station: '深圳北', code: 'IOQ' }, // Guangdong
+  { station: '香港西九龙', hant: '香港西九龍', code: 'XJA' }, // Hong Kong
+];
 
 const footer = {
   text: 'github.com/zaochih/zaochih.com',
@@ -92,7 +121,7 @@ export const profile: Record<Locale, ProfileContent> = {
     tagline: '双非二本新工科大二学生',
     bio: {
       template:
-        '生于 <b>河南</b>，长于 <b>重庆</b>，现暂居 <b>福建</b>。计算机科学与技术专业。',
+        '生于<b>河南</b>，长于<b>重庆</b>，现居<b>福建</b>。<b>计算机科学与技术</b>专业。',
     },
     easterEgg: {
       message:
@@ -137,13 +166,16 @@ export const profile: Record<Locale, ProfileContent> = {
       { name: '英语', level: '中级，B1' },
     ],
     tags: [
-      '轨道交通爱好者',
-      '半吊子飞友',
-      '业余无线电 A 证<code>BG8LYE</code>',
-      '随便拍拍',
-      '地理高考生',
-      '当心福瑞控！',
-      '<rainbow>LGBTQ+</rainbow>',
+      { icon: 'train', text: '轨道交通爱好者' },
+      { icon: 'flight', text: '半吊子飞友' },
+      {
+        icon: 'settings-input-antenna',
+        text: '业余无线电 A 证<code>BG8LYE</code>',
+      },
+      { icon: 'photo-camera', text: '随便拍拍' },
+      { icon: 'explore', text: '地理高考生' },
+      { icon: 'pets', text: '当心福瑞控！' },
+      { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
     ],
     beento: [
       '河南',
@@ -173,7 +205,7 @@ export const profile: Record<Locale, ProfileContent> = {
     tagline: '不知名本科新工科大二學生',
     bio: {
       template:
-        '生於 <b>河南</b>，長於 <b>重慶</b>，現暫居 <b>福建</b>。資訊工程專業。',
+        '生於<b>河南</b>，長於<b>重慶</b>，現暫居<b>福建</b>。<b>資訊工程</b>專業。',
     },
     easterEgg: {
       message:
@@ -212,13 +244,16 @@ export const profile: Record<Locale, ProfileContent> = {
       { name: '英語', level: '中級，B1' },
     ],
     tags: [
-      '軌道交通愛好者',
-      '半吊子飛友',
-      '業餘無線電 A 證<code>BG8LYE</code>',
-      '隨便拍拍',
-      '地理高考生',
-      '當心獸人控！',
-      '<rainbow>LGBTQ+</rainbow>',
+      { icon: 'train', text: '軌道交通愛好者' },
+      { icon: 'flight', text: '半吊子飛友' },
+      {
+        icon: 'settings-input-antenna',
+        text: '業餘無線電 A 證<code>BG8LYE</code>',
+      },
+      { icon: 'photo-camera', text: '隨便拍拍' },
+      { icon: 'explore', text: '地理高考生' },
+      { icon: 'pets', text: '當心獸人控！' },
+      { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
     ],
     beento: [
       '河南',
@@ -288,13 +323,16 @@ export const profile: Record<Locale, ProfileContent> = {
       { name: 'English', level: 'Intermediate, B1' },
     ],
     tags: [
-      'Rail Transit Enthusiast',
-      'Semi-pro Flight Enthusiast',
-      'Amateur Radio License A (BG8LYE)',
-      'Casual Photographer',
-      'Geography Lover',
-      'Furry',
-      '<rainbow>LGBTQ+</rainbow>',
+      { icon: 'train', text: 'Rail Transit Enthusiast' },
+      { icon: 'flight', text: 'Semi-pro Flight Enthusiast' },
+      {
+        icon: 'settings-input-antenna',
+        text: 'Amateur Radio License A<code>BG8LYE</code>',
+      },
+      { icon: 'photo-camera', text: 'Casual Photographer' },
+      { icon: 'explore', text: 'Geography Lover' },
+      { icon: 'pets', text: 'Furry' },
+      { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
     ],
     beento: [
       'Henan',
