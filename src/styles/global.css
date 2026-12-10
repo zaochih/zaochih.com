@@ -296,6 +296,11 @@ details.closing > .dropdown-panel {
   background: currentColor;
   opacity: 0;
   transition: opacity 150ms ease;
+  /* Keep the wash on its own compositing layer all the time. Otherwise
+     Safari promotes it only while the opacity transition runs and drops it
+     after, re-rasterizing the chip's text (different antialiasing) at both
+     ends, so the label visibly jitters on hover. */
+  will-change: opacity;
 }
 
 .state-layer:hover::after {
