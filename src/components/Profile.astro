@@ -30,27 +30,30 @@ const siteControlsLabel: Record<Locale, string> = {
   'en-US': 'Language and theme',
 };
 
-// Corners are elliptical so the @handle pill (radius 16) sits concentric in
-// the hero card's corner without touching the padding: horizontal radius =
-// 16 + left gap, vertical = 16 + top gap (20/24px on phones, 32/28px from sm).
-const container =
-  'rounded-[36px_/_40px] bg-surface px-5 py-6 sm:rounded-[48px_/_44px] sm:px-8 sm:py-7';
+// Round corners, radius = padding + 16px (44px over 28px on phones, 56px over
+// 40px from sm), so everything in a corner sits concentric: the @handle pill
+// and the contact chips (radius 16) at the padding; the 40px theme toggle
+// (radius 20) 4px further out, via the hero's smaller top padding and the
+// nav's -mr-1.
+const container = 'rounded-[44px] bg-surface p-7 sm:rounded-[56px] sm:p-10';
 
 // Languages / tags / regions as one Material "segmented list": each group is
-// a list item (leading icon, headline, then its entries as chips).
+// a list item (leading icon, headline, then its entries as chips). Same
+// padding and round outer corners as the hero card, so their left edges line
+// up and the 16px-cornered tickets in the bottom corners sit concentric.
 const groups = [
   { icon: 'languages', title: p.eyebrows.languages, kind: 'languages' },
   { icon: 'tag', title: p.eyebrows.tags, kind: 'tags' },
   { icon: 'map-pin', title: p.eyebrows.beento, kind: 'beento' },
 ] as const;
-// A 16px radius on a 32px-tall chip is a full pill; if a chip ever has to
+// An 18px radius on a 36px-tall chip is a full pill; if a chip ever has to
 // wrap (very narrow screens) it grows into a rounded rectangle instead.
 const chip =
-  'inline-flex min-h-8 flex-wrap items-center gap-x-1.5 rounded-2xl bg-surface-high px-3.5 py-1.5 leading-5';
+  'inline-flex min-h-9 flex-wrap items-center gap-x-2 rounded-[18px] bg-surface-high px-4 py-2 leading-5';
 ---
 
 <div class="flex flex-col gap-4 px-3 pb-8 pt-6 sm:px-4 sm:pt-12">
-  <div class:list={[container, 'relative pt-5 sm:pt-6']} data-pit>
+  <div class:list={[container, 'relative pt-6 sm:pt-9']} data-pit>
     <div
       class="handle-pit pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
       aria-hidden="true"
@@ -58,7 +61,7 @@ const chip =
     <div class="relative mb-7 flex items-center justify-between">
       <Handle handle={p.handle} />
       <nav
-        class="flex items-center gap-1"
+        class="-mr-1 flex items-center gap-1"
         aria-label={siteControlsLabel[locale]}
       >
         <LangToggle locale={locale} label={langToggleLabel[locale]} />
@@ -112,7 +115,7 @@ const chip =
 
   <div class="flex flex-col gap-0.5">
     {groups.map((group) => (
-      <section class="flex gap-4 rounded-md bg-surface px-5 py-6 first:rounded-t-[36px_40px] last:rounded-b-[36px_40px] max-sm:last:rounded-b-[36px] max-sm:last:pb-5 sm:first:rounded-t-[48px_44px] sm:last:rounded-b-[48px_44px] sm:gap-5 sm:px-8 sm:py-7">
+      <section class="flex gap-4 rounded-md bg-surface p-7 first:rounded-t-[44px] last:rounded-b-[44px] sm:first:rounded-t-[56px] sm:last:rounded-b-[56px] sm:gap-5 sm:p-10">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tonal text-on-tonal">
           <Icon name={group.icon} class="h-4.5 w-4.5" />
         </span>
@@ -123,7 +126,7 @@ const chip =
           {group.kind === 'beento' ? (
             <Tickets locale={locale} />
           ) : (
-            <ul class="mt-4 -ml-15 flex flex-wrap gap-2 text-[14.5px] text-fg-muted sm:mt-2 sm:ml-0">
+            <ul class="mt-4 -ml-15 flex flex-wrap gap-2 text-base text-fg-muted sm:mt-2 sm:ml-0">
               {group.kind === 'languages' &&
                 p.languages.map((lang) => (
                   <li class={chip}>
@@ -139,7 +142,7 @@ const chip =
               {group.kind === 'tags' &&
                 p.tags.map((tag) => (
                   <li class:list={[chip, 'pl-2.5']}>
-                    <Icon name={tag.icon} class="h-4.5 w-4.5 text-fg-subtle" />
+                    <Icon name={tag.icon} class="h-5 w-5 text-fg-subtle" />
                     <span>
                       <RichText text={tag.text} />
                     </span>

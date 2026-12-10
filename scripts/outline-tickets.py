@@ -31,13 +31,13 @@ OUT = os.path.join(ROOT, 'src', 'data', 'ticket-outlines.ts')
 TTC = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser(
     '~/Library/Fonts/SourceHanSerif.ttc')
 
-# Region names: Heavy at 19px with 0.025em tracking (Tailwind tracking-wide);
-# stations: SemiBold at 10px; 售: SemiBold at 8.5px.
+# Region names: Heavy at 23px with 0.025em tracking (Tailwind tracking-wide);
+# stations: SemiBold at 12px; 售: SemiBold at 10.5px.
 STYLES = {
-    'name': ('Heavy', 19, 0.025),
-    'station': ('SemiBold', 10, 0),
+    'name': ('Heavy', 23, 0.025),
+    'station': ('SemiBold', 12, 0),
 }
-SHOU_SIZE = 8.5
+SHOU_SIZE = 10.5
 
 
 def num(v):

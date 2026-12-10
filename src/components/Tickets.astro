@@ -82,17 +82,20 @@ function punch(i: number) {
 
 // Baselines for the outlines (baseline at y=0 in the path data). Source Han's
 // ideographic em box runs 0.88em above the baseline to 0.12em below, so its
-// middle is 0.38em above it: the station (10px) is centered on y=8, the ring's
-// center; the name (19px) has its em box centered in a 24px line.
-const STATION_BASELINE = 8 + 0.38 * 10;
-const NAME_BASELINE = (24 - 19) / 2 + 0.88 * 19;
+// middle is 0.38em above it: the station (12px) is centered on y=10, the
+// ring's center; the name (23px) has its em box centered in a 28px line.
+const STATION_BASELINE = 10 + 0.38 * 12;
+const NAME_BASELINE = (28 - 23) / 2 + 0.88 * 23;
 
-// 3 per row on phones, 6 from `sm`; the last row's tickets grow to fill it, so
+// The last row's tickets grow to fill it, so
 // a ticket always sits in the section's bottom corner(s). Those outer corners
-// get 16px, concentric with the section (36/40px radius minus 20/24px padding
-// on phones, 48/44px minus 32/28px from `sm`: 16px both ways). From `sm` the
-// list is indented past the icon, so only the bottom-right one touches.
-const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
+// get 16px, concentric with the section (its radius is its padding + 16px).
+// The list runs under the section icon at every width, so the tickets are
+// wide enough for the longest English names and both bottom corners touch
+// the section's.
+// 3 per row on phones, 4 from `sm`, 6 from `md` (6 would leave narrow sm
+// screens too little room for the English names).
+const rowStart = (n: number) => Math.floor((tickets.length - 1) / n) * n;
 ---
 
 {/* 售 is the same on every ticket: defined once, <use>d per ticket. */}
@@ -101,7 +104,7 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
     <path id="ticket-shou" d={SHOU} />
   </defs>
 </svg>
-<ul class="mt-4 -ml-15 flex flex-wrap gap-2 select-none sm:mt-2 sm:ml-0">
+<ul class="mt-4 -ml-15 flex flex-wrap gap-2 select-none sm:-ml-16">
   {tickets.map(
     (
       { station, stationPath, home, name, namePath, english, code, punch },
@@ -109,8 +112,10 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
     ) => (
       <li
         class:list={[
-          'relative isolate flex min-w-0 grow basis-[calc((100%-1rem)/3)] flex-col overflow-hidden rounded-[10px] px-2.5 pt-1.5 pb-2 last:rounded-br-2xl sm:basis-[calc((100%-2.5rem)/6)]',
-          i === lastRowStart && 'max-sm:rounded-bl-2xl',
+          'relative isolate flex min-w-0 grow basis-[calc((100%-1rem)/3)] flex-col overflow-hidden rounded-xl px-3 pt-1.5 pb-2.5 last:rounded-br-2xl sm:basis-[calc((100%-1.5rem)/4)] md:basis-[calc((100%-2.5rem)/6)]',
+          i === rowStart(3) && 'max-sm:rounded-bl-2xl',
+          i === rowStart(4) && 'sm:max-md:rounded-bl-2xl',
+          i === rowStart(6) && 'md:rounded-bl-2xl',
           home ? 'bg-ticket text-on-ticket' : 'bg-tonal text-on-tonal',
         ]}
         style={punch}
@@ -119,10 +124,10 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
             the outlines `relative` on top): find-in-page matches it and lands
             its highlight on the drawn word, under the glyphs. The station is
             aria-hidden (decoration); the region name is what screen readers
-            read on zh pages. The station ends 19px from the right edge: the
-            ring's 10px inset + 6.5px radius + 2.5px gap. */}
+            read on zh pages. The station ends 23px from the right edge: the
+            ring's 12px inset + 8px radius + 3px gap. */}
         <span
-          class="absolute top-0.5 right-[19px] text-[10px] leading-4 font-semibold whitespace-nowrap text-transparent [&::search-text]:text-transparent"
+          class="absolute top-0.5 right-[23px] text-[12px] leading-5 font-semibold whitespace-nowrap text-transparent [&::search-text]:text-transparent"
           style={song}
           lang={lang}
           aria-hidden="true"
@@ -130,12 +135,12 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
           {station}
         </span>
         {/* Issuing-station mark: station name, then the ring with 售, its
-              center 10px from the top and right edges (concentric with the
-              10px corner). The nested svg at x=100% puts the origin at the
-              right edge. */}
+              center 12px from the top and right edges (concentric with the
+              12px corner). The svg reaches past the padding to the ticket's
+              right edge, and the nested svg at x=100% puts the origin there. */}
         <svg
           class:list={[
-            'relative -mt-1 -mr-[7.5px] h-4 w-[calc(100%+7.5px)] shrink-0 overflow-visible',
+            'relative -mt-1 -mr-3 h-5 w-[calc(100%+12px)] shrink-0 overflow-visible',
             home ? 'text-ticket-ink' : 'text-primary',
           ]}
           fill="currentColor"
@@ -143,23 +148,23 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
         >
           <svg x="100%" overflow="visible">
             <path
-              transform={`translate(${-16.5 - stationPath.w} ${STATION_BASELINE})`}
+              transform={`translate(${-23 - stationPath.w} ${STATION_BASELINE})`}
               d={stationPath.d}
             />
             <circle
-              cx="-7.5"
-              cy="8"
-              r="6.5"
+              cx="-12"
+              cy="10"
+              r="8"
               fill="none"
               stroke="currentColor"
               stroke-width="1"
             />
-            <use href="#ticket-shou" transform="translate(-7.5 8)" />
+            <use href="#ticket-shou" transform="translate(-12 10)" />
           </svg>
         </svg>
-        <span class="relative mt-auto flex h-6 shrink-0">
+        <span class="relative mt-auto flex h-7 shrink-0">
           <span
-            class="absolute inset-y-0 left-0 text-[19px] leading-6 font-black tracking-wide whitespace-nowrap text-transparent [&::search-text]:text-transparent"
+            class="absolute inset-y-0 left-0 text-[23px] leading-7 font-black tracking-wide whitespace-nowrap text-transparent [&::search-text]:text-transparent"
             style={song}
             lang={lang}
             aria-hidden={en ? 'true' : undefined}
@@ -167,7 +172,7 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
             {name}
           </span>
           <svg
-            class="relative h-6 overflow-visible"
+            class="relative h-7 overflow-visible"
             width={namePath.w}
             fill="currentColor"
             aria-hidden="true"
@@ -176,13 +181,13 @@ const lastRowStart = Math.floor((tickets.length - 1) / 3) * 3;
           </svg>
         </span>
         <span
-          class="truncate text-[10px] leading-3 opacity-70"
+          class="truncate text-xs leading-4 opacity-70"
           aria-hidden={en ? undefined : 'true'}
         >
           {english}
         </span>
         <span
-          class="absolute right-2 bottom-1 -z-10 font-mono text-[30px] leading-none font-bold tracking-tight opacity-[0.12]"
+          class="absolute right-2 bottom-1 -z-10 font-mono text-[36px] leading-none font-bold tracking-tight opacity-[0.12]"
           aria-hidden="true"
         >
           {code}
