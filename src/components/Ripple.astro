@@ -29,7 +29,12 @@
     host.appendChild(ripple);
 
     const pressedAt = performance.now();
-    const release = () => {
+    // Up or cancel of this same pointer releases it (another finger lifting
+    // doesn't); either one removes both listeners.
+    const done = new AbortController();
+    const release = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
+      done.abort();
       // Let the grow animation get most of the way before fading out, so a
       // quick tap still shows a visible ripple.
       const wait = Math.max(0, 225 - (performance.now() - pressedAt));
@@ -38,7 +43,7 @@
         setTimeout(() => ripple.remove(), 320);
       }, wait);
     };
-    window.addEventListener('pointerup', release, { once: true });
-    window.addEventListener('pointercancel', release, { once: true });
+    window.addEventListener('pointerup', release, { signal: done.signal });
+    window.addEventListener('pointercancel', release, { signal: done.signal });
   });
 </script>

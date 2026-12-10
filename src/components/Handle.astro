@@ -16,6 +16,8 @@ const { handle } = Astro.props;
 </h1>
 
 <script>
+  import { RAINBOW } from '../utils/rainbow';
+
   // Click the @handle pill: copies of it burst out in the pride-flag colors
   // (same palette as the <rainbow> tag), then fall and pile up inside the
   // hero card's `.handle-pit` layer, which sits behind the card's content.
@@ -24,19 +26,13 @@ const { handle } = Astro.props;
   // radius equal to half its height), so pill-pill and pill-wall contacts are
   // segment distance tests. Sequential impulses with friction resolve them;
   // bodies that settle go to sleep and the loop stops once all are asleep.
+  // Sleepers wake on a real hit, when a body they were touching moves off
+  // them (their support may be gone), or when the card is resized.
   //
   // Delegated on `document` and re-queried per click (view transitions run
   // this script only once, see AGENTS.md); a swapped-in page gets a new pit
   // element, which resets the simulation.
 
-  const COLORS: [string, string][] = [
-    ['#e53935', '#fff'],
-    ['#f57c00', '#fff'],
-    ['#fbc02d', '#1b1b1b'],
-    ['#388e3c', '#fff'],
-    ['#1976d2', '#fff'],
-    ['#7b1fa2', '#fff'],
-  ];
   const GRAVITY = 2200; // px/s²
   const SUBSTEPS = 4;
   const ITERATIONS = 8;
@@ -44,6 +40,9 @@ const { handle } = Astro.props;
   const MAX_BODIES = 240; // past this the oldest (bottom of the pile) go
   const COLUMNS = 8; // landing columns a burst picks its spots from
   const BURST_GRACE = 0.12; // s: pills of one burst ignore each other at first
+  // s: a body still awake after this long (jammed, jittering) is put to sleep
+  // anyway, so the loop always ends.
+  const MAX_AWAKE = 8;
 
   interface Body {
     id: number;
@@ -61,7 +60,8 @@ const { handle } = Astro.props;
     born: number;
     asleep: boolean;
     still: number; // seconds spent nearly motionless
-    color: number; // index into COLORS
+    awake: number; // seconds since it last woke
+    color: number; // index into RAINBOW
     above: number; // seconds spent at rest fully above the card
   }
   interface Contact {
@@ -124,6 +124,7 @@ const { handle } = Astro.props;
   });
 
   let pit: HTMLElement | null = null;
+  let resize: ResizeObserver | null = null;
   let bodies: Body[] = [];
   let running = false;
   let last = 0;
@@ -132,6 +133,9 @@ const { handle } = Astro.props;
   let nextId = 0;
   // Accumulated impulses from the previous substep, keyed by Contact.key.
   let warm = new Map<string, [number, number]>();
+  // Sleeping bodies an awake one touched in the previous substep, keyed by
+  // pair: [sleeper, the awake body].
+  let touching = new Map<string, [Body, Body]>();
 
   // Fisher–Yates; `sort(() => Math.random() - 0.5)` is noticeably biased.
   const shuffle = <T,>(list: T[]) => {
@@ -324,6 +328,14 @@ const { handle } = Astro.props;
   function wake(b: Body) {
     b.asleep = false;
     b.still = 0;
+    b.awake = 0;
+    b.el.style.willChange = 'transform';
+  }
+
+  function sleep(b: Body) {
+    b.asleep = true;
+    b.vx = b.vy = b.w = 0;
+    b.el.style.willChange = 'auto'; // no compositor layer per resting pill
   }
 
   const relVel = (c: Contact) => {
@@ -464,6 +476,23 @@ const { handle } = Astro.props;
     for (let k = 0; k < ITERATIONS; k++) for (const c of contacts) solve(c);
     // A real hit on a sleeping body wakes it for the next substep.
     for (const c of contacts) if (c.b?.asleep && c.jn > 60) wake(c.b);
+    // An awake body that was touching a sleeper and no longer is has moved
+    // off it, and may have been what held it up: wake the sleeper. Only when
+    // it's really moving (above the sleep threshold): a contact that merely
+    // flickers with resting jitter, or one that fell asleep instead, would
+    // otherwise keep two neighbors waking each other forever.
+    const now = new Map<string, [Body, Body]>();
+    for (const c of contacts)
+      if (c.b?.asleep) now.set(`${c.a.id}:${c.b.id}`, [c.b, c.a]);
+    for (const [key, [b, other]] of touching)
+      if (
+        b.asleep &&
+        !other.asleep &&
+        !now.has(key) &&
+        Math.hypot(other.vx, other.vy) > 30
+      )
+        wake(b);
+    touching = now;
     warm = new Map(contacts.map((c) => [c.key, [c.jn, c.jt]]));
     for (const c of contacts) correct(c);
 
@@ -471,10 +500,8 @@ const { handle } = Astro.props;
       if (b.asleep) continue;
       const slow = Math.hypot(b.vx, b.vy) < 30 && Math.abs(b.w) < 0.5;
       b.still = slow ? b.still + dt : 0;
-      if (b.still > 0.4) {
-        b.asleep = true;
-        b.vx = b.vy = b.w = 0;
-      }
+      b.awake += dt;
+      if (b.still > 0.4 || b.awake > MAX_AWAKE) sleep(b);
     }
 
     // A pill resting entirely above the card can never be seen again (the
@@ -503,9 +530,12 @@ const { handle } = Astro.props;
   const frame = (now: number) => {
     if (!pit?.isConnected) {
       running = false;
+      resize?.disconnect();
       return;
     }
-    const dt = Math.min((now - last) / 1000, 1 / 30);
+    // rAF's timestamp is the frame's start, which can predate `last` (set in
+    // the click handler): clamp, or the first step runs backwards.
+    const dt = Math.max(0, Math.min((now - last) / 1000, 1 / 30));
     last = now;
     const w = pit.clientWidth;
     const h = pit.clientHeight;
@@ -534,6 +564,16 @@ const { handle } = Astro.props;
       pit = target;
       bodies = [];
       warm = new Map();
+      touching = new Map();
+      // The card re-wraps on resize or rotation, moving the walls and floor:
+      // wake the pile so it settles against the new ones.
+      resize?.disconnect();
+      resize = new ResizeObserver(() => {
+        if (!bodies.length) return;
+        bodies.forEach(wake);
+        start();
+      });
+      resize.observe(target);
     }
 
     const pitRect = target.getBoundingClientRect();
@@ -566,11 +606,11 @@ const { handle } = Astro.props;
         return { x, y: surface(x), score: surface(x) + Math.random() * 40 };
       })
         .sort((p, q) => q.score - p.score) // lowest pile first
-        .slice(0, COLORS.length),
+        .slice(0, RAINBOW.length),
     );
     // Hand out the six colors so each lands, where possible, away from pills
     // of its own color already sitting near that spot.
-    const left = shuffle(COLORS.map((_, i) => i));
+    const left = shuffle(RAINBOW.map((_, i) => i));
     const assigned = targets.map((t) => {
       const near = new Set(
         bodies
@@ -583,13 +623,14 @@ const { handle } = Astro.props;
     });
 
     assigned.forEach(({ x: tx, y: ty, color }) => {
-      const [bg, fg] = COLORS[color];
+      const { color: bg, on: fg } = RAINBOW[color];
       const el = document.createElement('span');
       el.textContent = pill.textContent?.trim() ?? '';
       el.className =
-        'absolute top-0 left-0 flex h-8 items-center rounded-full px-3.5 font-sans text-sm font-medium whitespace-nowrap select-none will-change-transform';
+        'absolute top-0 left-0 flex h-8 items-center rounded-full px-3.5 font-sans text-sm font-medium whitespace-nowrap select-none';
       el.style.background = bg;
       el.style.color = fg;
+      el.style.willChange = 'transform';
       target.appendChild(el);
       const width = el.offsetWidth;
       const height = el.offsetHeight;
@@ -613,14 +654,24 @@ const { handle } = Astro.props;
         born: clock,
         asleep: false,
         still: 0,
+        awake: 0,
         above: 0,
       });
     });
 
     if (bodies.length > MAX_BODIES) {
-      for (const b of bodies.splice(0, bodies.length - MAX_BODIES))
-        b.el.remove();
-      bodies.forEach(wake);
+      const gone = bodies.splice(0, bodies.length - MAX_BODIES);
+      for (const g of gone) g.el.remove();
+      // Wake only what touched the removed pills; whatever rests on those
+      // wakes in turn as they move off (see `touching`).
+      for (const b of bodies)
+        if (
+          gone.some(
+            (g) =>
+              Math.hypot(b.x - g.x, b.y - g.y) < b.half + b.r + g.half + g.r,
+          )
+        )
+          wake(b);
     }
     render();
     start();

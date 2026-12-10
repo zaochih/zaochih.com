@@ -1,7 +1,7 @@
 """Outline the Song type on the visited-region tickets (Tickets.astro).
 
 Writes src/data/ticket-outlines.ts: every region name and issuing station in
-BEENTO_TICKETS / profile[...].beento, plus the circled 售, as SVG path data
+BEENTO_TICKETS (names and stations), plus the circled 售, as SVG path data
 from Source Han Serif (SIL OFL; glyph outlines used as artwork), so every
 visitor sees the same face, nothing is downloaded, and the 售 can be centered
 on its ink. Re-run after changing any region name or station:
@@ -9,8 +9,11 @@ on its ink. Re-run after changing any region name or station:
     python3 -m pip install fonttools
     python3 scripts/outline-tickets.py [path/to/SourceHanSerif.ttc]
 
-Needs Node (to read src/data/index.ts) and Source Han Serif as the OTC
-(SourceHanSerif.ttc, Adobe's release), default ~/Library/Fonts.
+Needs Node 22.18+ / 23.6+ (reads src/data/index.ts with Node's built-in
+TypeScript type stripping, so that file may only import types, or modules
+by their full file name) and Source Han Serif as the OTC (SourceHanSerif.ttc,
+Adobe's release), default ~/Library/Fonts. The output is run through the
+project's Prettier, so a re-run with unchanged data leaves no diff.
 """
 
 import json
@@ -102,10 +105,12 @@ class RelPathPen(BasePen):
 
 
 def faces():
+    if not os.path.exists(TTC):
+        sys.exit('No font at %s: pass the path to SourceHanSerif.ttc' % TTC)
     coll = TTCollection(TTC)
     out = {}
     for f in coll.fonts:
-        full = f['name'].getDebugName(4)  # e.g. "Source Han Serif SC SemiBold"
+        full = f['name'].getDebugName(4) or ''  # "Source Han Serif SC SemiBold"
         for script in ('SC', 'TC'):
             prefix = 'Source Han Serif %s' % script
             if full.startswith(prefix):
@@ -123,7 +128,10 @@ def outline(font, text, size, tracking):
     pen = RelPathPen(gs)
     x = 0.0
     for i, ch in enumerate(text):
-        g = cmap[ord(ch)]
+        g = cmap.get(ord(ch))
+        if g is None:
+            sys.exit('%s has no glyph for %r (in %r)' % (
+                font['name'].getDebugName(4), ch, text))
         gs[g].draw(TransformPen(pen, (s, 0, 0, -s, x, 0)))
         x += gs[g].width * s
         if i < len(text) - 1:
@@ -147,12 +155,12 @@ def centered(font, ch, size):
 
 def strings():
     js = (
-        "import('./src/data/index.ts').then(({ profile, BEENTO_TICKETS }) =>"
+        "import('./src/data/index.ts').then(({ BEENTO_TICKETS: t }) =>"
         " console.log(JSON.stringify({"
-        " SC: { name: profile['zh-CN'].beento,"
-        "       station: BEENTO_TICKETS.map((t) => t.station) },"
-        " TC: { name: profile['zh-TW'].beento,"
-        "       station: BEENTO_TICKETS.map((t) => t.hant ?? t.station) } })))"
+        " SC: { name: t.map((r) => r.name['zh-CN']),"
+        "       station: t.map((r) => r.station) },"
+        " TC: { name: t.map((r) => r.name['zh-TW']),"
+        "       station: t.map((r) => r.hant ?? r.station) } })))"
     )
     return json.loads(subprocess.check_output(['node', '-e', js], cwd=ROOT))
 
@@ -163,7 +171,10 @@ def main():
     entries = []
     for script in ('SC', 'TC'):
         for kind, (weight, size, tracking) in STYLES.items():
-            font = fs[(script, weight)]
+            font = fs.get((script, weight))
+            if font is None:
+                sys.exit('%s has no Source Han Serif %s %s face' % (
+                    TTC, script, weight))
             for text in sorted(set(data[script][kind])):
                 d, w = outline(font, text, size, tracking)
                 entries.append(('%s:%s:%s' % (kind, script, text), w, d))
@@ -187,8 +198,10 @@ def main():
         'export const SHOU = %s;' % json.dumps(shou),
         '',
     ]
-    with open(OUT, 'w') as f:
+    with open(OUT, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))
+    subprocess.check_call(['npx', 'prettier', '--write', '--log-level=warn',
+                           OUT], cwd=ROOT)
     print('wrote %s: %d strings, %d bytes' % (
         os.path.relpath(OUT, ROOT), len(entries), os.path.getsize(OUT)))
 

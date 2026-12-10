@@ -282,6 +282,9 @@ details.closing > .dropdown-panel {
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  /* No double-tap-to-zoom on these: tapping fast (the @handle burst most of
+     all) otherwise zooms the page on mobile. Pinch zoom still works. */
+  touch-action: manipulation;
 }
 
 .state-layer::after {

@@ -70,36 +70,89 @@ export interface ProfileContent {
   languages: LanguageEntry[];
   /** `text` may use the rich-text tags (see Bio). */
   tags: { icon: MaterialIconName; text: string }[];
-  /** Names only; ticket stations come from BEENTO_TICKETS, matched by index. */
-  beento: string[];
   footer: { text: string; href: string };
 }
 
 /**
- * Per `beento` region, in the same order as every locale's `beento` list: a
- * station I've actually been to there and its 12306 telegraph code, printed
- * on the region's ticket (Tickets.astro) as the issuing station ("…售") and a
- * faint backdrop; `hant` is the station's Traditional spelling for zh-TW where
- * it differs (en-US uses the Simplified one). `home` marks where I was born /
+ * Visited regions, one ticket each (Tickets.astro), in display order: the
+ * region's name per locale, a station I've actually been to there and its
+ * 12306 telegraph code, printed as the issuing station ("…售") and a faint
+ * backdrop. `hant` is the station's Traditional spelling for zh-TW where it
+ * differs (en-US uses the Simplified one). `home` marks where I was born /
  * grew up, drawn highlighted.
  */
 export const BEENTO_TICKETS: {
+  name: Record<Locale, string>;
   station: string;
   hant?: string;
   code: string;
   home?: true;
 }[] = [
-  { station: '郑州东', hant: '鄭州東', code: 'ZAF', home: true }, // Henan
-  { station: '重庆北', hant: '重慶北', code: 'CUW', home: true }, // Chongqing
-  { station: '广安', hant: '廣安', code: 'VJW' }, // Sichuan
-  { station: '济南', hant: '濟南', code: 'JNK' }, // Shandong
-  { station: '汉中', hant: '漢中', code: 'HOY' }, // Shaanxi
-  { station: '北京', code: 'BJP' }, // Beijing
-  { station: '武汉', hant: '武漢', code: 'WHN' }, // Hubei
-  { station: '上海虹桥', hant: '上海虹橋', code: 'AOH' }, // Shanghai
-  { station: '福州', code: 'FZS' }, // Fujian
-  { station: '深圳北', code: 'IOQ' }, // Guangdong
-  { station: '香港西九龙', hant: '香港西九龍', code: 'XJA' }, // Hong Kong
+  {
+    name: { 'zh-CN': '河南', 'zh-TW': '河南', 'en-US': 'Henan' },
+    station: '郑州东',
+    hant: '鄭州東',
+    code: 'ZAF',
+    home: true,
+  },
+  {
+    name: { 'zh-CN': '重庆', 'zh-TW': '重慶', 'en-US': 'Chongqing' },
+    station: '重庆北',
+    hant: '重慶北',
+    code: 'CUW',
+    home: true,
+  },
+  {
+    name: { 'zh-CN': '四川', 'zh-TW': '四川', 'en-US': 'Sichuan' },
+    station: '广安',
+    hant: '廣安',
+    code: 'VJW',
+  },
+  {
+    name: { 'zh-CN': '山东', 'zh-TW': '山東', 'en-US': 'Shandong' },
+    station: '济南',
+    hant: '濟南',
+    code: 'JNK',
+  },
+  {
+    name: { 'zh-CN': '陕西', 'zh-TW': '陝西', 'en-US': 'Shaanxi' },
+    station: '汉中',
+    hant: '漢中',
+    code: 'HOY',
+  },
+  {
+    name: { 'zh-CN': '北京', 'zh-TW': '北京', 'en-US': 'Beijing' },
+    station: '北京',
+    code: 'BJP',
+  },
+  {
+    name: { 'zh-CN': '湖北', 'zh-TW': '湖北', 'en-US': 'Hubei' },
+    station: '武汉',
+    hant: '武漢',
+    code: 'WHN',
+  },
+  {
+    name: { 'zh-CN': '上海', 'zh-TW': '上海', 'en-US': 'Shanghai' },
+    station: '上海虹桥',
+    hant: '上海虹橋',
+    code: 'AOH',
+  },
+  {
+    name: { 'zh-CN': '福建', 'zh-TW': '福建', 'en-US': 'Fujian' },
+    station: '福州',
+    code: 'FZS',
+  },
+  {
+    name: { 'zh-CN': '广东', 'zh-TW': '廣東', 'en-US': 'Guangdong' },
+    station: '深圳北',
+    code: 'IOQ',
+  },
+  {
+    name: { 'zh-CN': '香港', 'zh-TW': '香港', 'en-US': 'Hong Kong' },
+    station: '香港西九龙',
+    hant: '香港西九龍',
+    code: 'XJA',
+  },
 ];
 
 const footer = {
@@ -177,35 +230,22 @@ export const profile: Record<Locale, ProfileContent> = {
       { icon: 'pets', text: '当心福瑞控！' },
       { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
     ],
-    beento: [
-      '河南',
-      '重庆',
-      '四川',
-      '山东',
-      '陕西',
-      '北京',
-      '湖北',
-      '上海',
-      '福建',
-      '广东',
-      '香港',
-    ],
     footer,
   },
   'zh-TW': {
     documentTitle: '草紙',
     description:
-      '不知名本科新工科大二學生，生於河南、長於重慶、現居福建，資訊工程專業。',
+      '不知名大學工科大二生，生於河南、長於重慶、現居福建，主修資訊工程。',
     handle: '@zaochih',
     eyebrows: {
       languages: '語言',
       tags: '標籤',
       beento: '已點亮地區',
     },
-    tagline: '不知名本科新工科大二學生',
+    tagline: '不知名大學工科大二生',
     bio: {
       template:
-        '生於<b>河南</b>，長於<b>重慶</b>，現暫居<b>福建</b>。<b>資訊工程</b>專業。',
+        '生於<b>河南</b>，長於<b>重慶</b>，現居<b>福建</b>。主修<b>資訊工程</b>。',
     },
     easterEgg: {
       message:
@@ -240,51 +280,37 @@ export const profile: Record<Locale, ProfileContent> = {
       },
     ],
     languages: [
-      { name: '普通話', level: '母語，二甲' },
+      { name: '華語', level: '母語，普通話二級甲等' },
       { name: '英語', level: '中級，B1' },
     ],
     tags: [
-      { icon: 'train', text: '軌道交通愛好者' },
-      { icon: 'flight', text: '半吊子飛友' },
+      { icon: 'train', text: '鐵道迷' },
+      { icon: 'flight', text: '半調子航空迷' },
       {
         icon: 'settings-input-antenna',
-        text: '業餘無線電 A 證<code>BG8LYE</code>',
+        text: '業餘無線電三等執照<code>BG8LYE</code>',
       },
       { icon: 'photo-camera', text: '隨便拍拍' },
-      { icon: 'explore', text: '地理高考生' },
+      { icon: 'explore', text: '大考地理考生' },
       { icon: 'pets', text: '當心獸人控！' },
       { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
-    ],
-    beento: [
-      '河南',
-      '重慶',
-      '四川',
-      '山東',
-      '陝西',
-      '北京',
-      '湖北',
-      '上海',
-      '福建',
-      '廣東',
-      '香港',
     ],
     footer,
   },
   'en-US': {
     documentTitle: 'Zaochih',
     description:
-      'Second-year engineering undergraduate born in Henan, raised in Chongqing, now based in Fujian, China — studying Computer Science and Technology.',
+      'Engineering sophomore at a non-prestigious university, born in Henan, raised in Chongqing, now based in Fujian, China — majoring in Computer Science.',
     handle: '@zaochih',
     eyebrows: {
       languages: 'Languages',
       tags: 'Tags',
       beento: 'Regions unlocked',
     },
-    tagline:
-      'Second-year undergraduate in engineering from a non-prestigious university',
+    tagline: 'Engineering sophomore at a non-prestigious university',
     bio: {
       template:
-        'Born in <b>Henan</b>, raised in <b>Chongqing</b>, now based in <b>Fujian</b>, China. Studying <b>Computer Science and Technology</b>.',
+        'Born in <b>Henan</b>, raised in <b>Chongqing</b>, now based in <b>Fujian</b>, China. Majoring in <b>Computer Science</b>.',
     },
     easterEgg: {
       message:
@@ -319,33 +345,20 @@ export const profile: Record<Locale, ProfileContent> = {
       },
     ],
     languages: [
-      { name: 'Mandarin', level: 'Native, Grade 2 Level A' },
+      { name: 'Mandarin', level: 'Native, PSC Grade 2-A' },
       { name: 'English', level: 'Intermediate, B1' },
     ],
     tags: [
-      { icon: 'train', text: 'Rail Transit Enthusiast' },
-      { icon: 'flight', text: 'Semi-pro Flight Enthusiast' },
+      { icon: 'train', text: 'Railfan' },
+      { icon: 'flight', text: 'Amateur Avgeek' },
       {
         icon: 'settings-input-antenna',
-        text: 'Amateur Radio License A<code>BG8LYE</code>',
+        text: 'Ham Radio, Entry Class<code>BG8LYE</code>',
       },
       { icon: 'photo-camera', text: 'Casual Photographer' },
       { icon: 'explore', text: 'Geography Lover' },
       { icon: 'pets', text: 'Furry' },
       { icon: 'diversity-1', text: '<rainbow>LGBTQ+</rainbow>' },
-    ],
-    beento: [
-      'Henan',
-      'Chongqing',
-      'Sichuan',
-      'Shandong',
-      'Shaanxi',
-      'Beijing',
-      'Hubei',
-      'Shanghai',
-      'Fujian',
-      'Guangdong',
-      'Hong Kong',
     ],
     footer,
   },
