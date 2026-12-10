@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { LOCALES } from '../data';
+import { HTML_LANG, LOCALES } from '../data';
 
 interface NotFoundContent {
   message: string;
@@ -64,7 +64,7 @@ const content: Record<(typeof LOCALES)[number], NotFoundContent> = {
         </p>
         <p class="font-mono text-xs text-fg-subtle sm:text-sm">
           {LOCALES.map((locale) => (
-            <span lang={locale}>{content[locale].qruGloss}</span>
+            <span lang={HTML_LANG[locale]} data-locale={locale}>{content[locale].qruGloss}</span>
           ))}
         </p>
       </div>
@@ -72,7 +72,7 @@ const content: Record<(typeof LOCALES)[number], NotFoundContent> = {
         <h1 class="font-mono text-lg text-fg-subtle">404</h1>
         <ul class="relative z-10 flex flex-col gap-2">
           {LOCALES.map((locale) => (
-            <li class="text-fg-muted" lang={locale}>
+            <li class="text-fg-muted" lang={HTML_LANG[locale]} data-locale={locale}>
               {content[locale].message}{' '}
               <a
                 class="rich-link"

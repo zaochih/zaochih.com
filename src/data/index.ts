@@ -3,7 +3,19 @@ import type { AnyIconName } from '../icons';
 export const LOCALES = ['zh-CN', 'zh-TW', 'en-US'] as const;
 export type Locale = (typeof LOCALES)[number];
 
-export const SITE_URL = 'https://about.zaochih.com';
+/**
+ * Value for `lang` attributes. URLs keep the region codes, but the page
+ * language needs the explicit script subtag: on a Traditional-Chinese iOS,
+ * Safari lets the system language override a bare `zh-CN` and renders
+ * Simplified text with Traditional glyph forms; `zh-Hans-CN` holds.
+ */
+export const HTML_LANG: Record<Locale, string> = {
+  'zh-CN': 'zh-Hans-CN',
+  'zh-TW': 'zh-Hant-TW',
+  'en-US': 'en-US',
+};
+
+export const SITE_URL ='https://about.zaochih.com';
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   'zh-CN': '简体中文',

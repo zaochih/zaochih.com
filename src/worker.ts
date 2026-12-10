@@ -26,6 +26,8 @@
 //     307 (not permanently cached) even though the redirect is expected to
 //     be long-lived in practice. Since a 307 is never cached long-term
 //     anyway, locale can be folded into the same hop with no downside.
+import { HTML_LANG } from './data';
+
 type SupportedLocale = 'zh-CN' | 'zh-TW' | 'en-US';
 
 const CANONICAL_HOST = 'about.zaochih.com';
@@ -244,7 +246,7 @@ export default {
     const trimmed = new HTMLRewriter()
       .on('html', {
         element(el) {
-          el.setAttribute('lang', glossLocale);
+          el.setAttribute('lang', HTML_LANG[glossLocale]);
         },
       })
       // When exactly one locale matched, unwrap <ul>/<li> down to a plain
@@ -266,19 +268,19 @@ export default {
           el.removeAndKeepContent();
         },
       })
-      .on('main li[lang]', {
+      .on('main li[data-locale]', {
         element(el) {
           if (!matched) return;
-          if (el.getAttribute('lang') !== matched) {
+          if (el.getAttribute('data-locale') !== matched) {
             el.remove();
           } else {
             el.removeAndKeepContent();
           }
         },
       })
-      .on('main span[lang]', {
+      .on('main span[data-locale]', {
         element(el) {
-          if (el.getAttribute('lang') !== glossLocale) el.remove();
+          if (el.getAttribute('data-locale') !== glossLocale) el.remove();
         },
       })
       .transform(response);
