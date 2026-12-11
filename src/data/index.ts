@@ -298,7 +298,7 @@ export const profile: Record<Locale, ProfileContent> = {
     footer,
   },
   'en-US': {
-    documentTitle: 'Zaochih',
+    documentTitle: 'zaochih',
     description:
       'Engineering sophomore at a non-prestigious university, born in Henan, raised in Chongqing, now based in Fujian, China — majoring in Computer Science.',
     handle: '@zaochih',
